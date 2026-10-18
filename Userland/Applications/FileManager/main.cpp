@@ -671,9 +671,9 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         directory_view->refresh();
     };
 
-    auto directory_context_menu = GUI::Menu::construct("Directory View Directory"_string);
-    auto directory_view_context_menu = GUI::Menu::construct("Directory View"_string);
-    auto tree_view_directory_context_menu = GUI::Menu::construct("Tree View Directory"_string);
+    RefPtr<GUI::Menu> directory_context_menu;
+    RefPtr<GUI::Menu> directory_view_context_menu;
+    RefPtr<GUI::Menu> tree_view_directory_context_menu;
 
     auto open_parent_directory_action = GUI::Action::create("Open &Parent Directory", { Mod_Alt, Key_Up }, TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/open-parent-directory.png"sv)), [&](GUI::Action const&) {
         directory_view->open_parent_directory();
@@ -1148,43 +1148,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         directory_view->open(directory_view->selected_file_paths().first());
     });
 
-    directory_context_menu->add_action(directory_open_action);
-    directory_context_menu->add_action(open_in_new_window_action);
-    directory_context_menu->add_action(open_in_new_terminal_action);
-    directory_context_menu->add_separator();
-    directory_context_menu->add_action(cut_action);
-    directory_context_menu->add_action(copy_action);
-    directory_context_menu->add_action(copy_path_action);
-    directory_context_menu->add_action(folder_specific_paste_action);
-    directory_context_menu->add_action(directory_view->delete_action());
-    directory_context_menu->add_action(directory_view->rename_action());
-    directory_context_menu->add_action(shortcut_action);
-    directory_context_menu->add_action(create_archive_action);
-    directory_context_menu->add_separator();
-    directory_context_menu->add_action(properties_action);
-
-    directory_view_context_menu->add_action(directory_view->mkdir_action());
-    directory_view_context_menu->add_action(directory_view->touch_action());
-    directory_view_context_menu->add_action(paste_action);
-    directory_view_context_menu->add_action(directory_view->open_terminal_action());
-    directory_view_context_menu->add_separator();
-    directory_view_context_menu->add_action(show_dotfiles_action);
-    directory_view_context_menu->add_separator();
-    directory_view_context_menu->add_action(properties_action);
-
-    tree_view_directory_context_menu->add_action(open_in_new_window_action);
-    tree_view_directory_context_menu->add_action(open_in_new_terminal_action);
-    tree_view_directory_context_menu->add_separator();
-    tree_view_directory_context_menu->add_action(directory_view->mkdir_action());
-    tree_view_directory_context_menu->add_action(directory_view->touch_action());
-    tree_view_directory_context_menu->add_action(cut_action);
-    tree_view_directory_context_menu->add_action(copy_action);
-    tree_view_directory_context_menu->add_action(copy_path_action);
-    tree_view_directory_context_menu->add_action(paste_action);
-    tree_view_directory_context_menu->add_action(tree_view_delete_action);
-    tree_view_directory_context_menu->add_separator();
-    tree_view_directory_context_menu->add_action(properties_action);
-
     RefPtr<GUI::Menu> file_context_menu;
     RefPtr<GUI::Action> file_context_menu_action_default_action;
 
@@ -1195,6 +1158,24 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             if (node.is_directory()) {
                 auto should_get_enabled = access(node.full_path().characters(), W_OK) == 0 && GUI::Clipboard::the().fetch_mime_type() == "text/uri-list";
                 folder_specific_paste_action->set_enabled(should_get_enabled);
+
+                directory_context_menu = GUI::Menu::construct("Directory View Directory"_string);
+
+                directory_context_menu->add_action(directory_open_action);
+                directory_context_menu->add_action(open_in_new_window_action);
+                directory_context_menu->add_action(open_in_new_terminal_action);
+                directory_context_menu->add_separator();
+                directory_context_menu->add_action(cut_action);
+                directory_context_menu->add_action(copy_action);
+                directory_context_menu->add_action(copy_path_action);
+                directory_context_menu->add_action(folder_specific_paste_action);
+                directory_context_menu->add_action(directory_view->delete_action());
+                directory_context_menu->add_action(directory_view->rename_action());
+                directory_context_menu->add_action(shortcut_action);
+                directory_context_menu->add_action(create_archive_action);
+                directory_context_menu->add_separator();
+                directory_context_menu->add_action(properties_action);
+
                 directory_context_menu->popup(event.screen_position(), directory_open_action);
             } else {
                 file_context_menu = GUI::Menu::construct("Directory View File"_string);
@@ -1227,6 +1208,17 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 file_context_menu->popup(event.screen_position(), file_context_menu_action_default_action);
             }
         } else {
+            directory_view_context_menu = GUI::Menu::construct("Directory View"_string);
+
+            directory_view_context_menu->add_action(directory_view->mkdir_action());
+            directory_view_context_menu->add_action(directory_view->touch_action());
+            directory_view_context_menu->add_action(paste_action);
+            directory_view_context_menu->add_action(directory_view->open_terminal_action());
+            directory_view_context_menu->add_separator();
+            directory_view_context_menu->add_action(show_dotfiles_action);
+            directory_view_context_menu->add_separator();
+            directory_view_context_menu->add_action(properties_action);
+
             directory_view_context_menu->popup(event.screen_position());
         }
     };
@@ -1262,6 +1254,21 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
 
     tree_view.on_context_menu_request = [&](GUI::ModelIndex const& index, GUI::ContextMenuEvent const& event) {
         if (index.is_valid()) {
+            tree_view_directory_context_menu = GUI::Menu::construct("Tree View Directory"_string);
+
+            tree_view_directory_context_menu->add_action(open_in_new_window_action);
+            tree_view_directory_context_menu->add_action(open_in_new_terminal_action);
+            tree_view_directory_context_menu->add_separator();
+            tree_view_directory_context_menu->add_action(directory_view->mkdir_action());
+            tree_view_directory_context_menu->add_action(directory_view->touch_action());
+            tree_view_directory_context_menu->add_action(cut_action);
+            tree_view_directory_context_menu->add_action(copy_action);
+            tree_view_directory_context_menu->add_action(copy_path_action);
+            tree_view_directory_context_menu->add_action(paste_action);
+            tree_view_directory_context_menu->add_action(tree_view_delete_action);
+            tree_view_directory_context_menu->add_separator();
+            tree_view_directory_context_menu->add_action(properties_action);
+
             tree_view_directory_context_menu->popup(event.screen_position());
         }
     };
