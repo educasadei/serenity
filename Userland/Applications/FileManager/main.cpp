@@ -477,8 +477,6 @@ ErrorOr<int> run_in_desktop_mode()
         paste_action->set_enabled(data_type == "text/uri-list" && access(directory_view->path().characters(), W_OK) == 0);
     };
 
-    auto desktop_view_context_menu = GUI::Menu::construct("Directory View"_string);
-
     auto file_manager_action = GUI::Action::create("Open in File &Manager", {}, TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-file-manager.png"sv)), [&](auto&) {
         auto paths = directory_view->selected_file_paths();
         if (paths.is_empty()) {
@@ -510,28 +508,8 @@ ErrorOr<int> run_in_desktop_mode()
         Desktop::Launcher::open(URL::create_with_file_scheme("/bin/DisplaySettings"));
     });
 
-    desktop_view_context_menu->add_action(directory_view->mkdir_action());
-    desktop_view_context_menu->add_action(directory_view->touch_action());
-    desktop_view_context_menu->add_action(paste_action);
-    desktop_view_context_menu->add_separator();
-    desktop_view_context_menu->add_action(file_manager_action);
-    desktop_view_context_menu->add_action(open_terminal_action);
-    desktop_view_context_menu->add_separator();
-    desktop_view_context_menu->add_action(display_properties_action);
-
-    auto desktop_context_menu = GUI::Menu::construct("Directory View Directory"_string);
-
-    desktop_context_menu->add_action(file_manager_action);
-    desktop_context_menu->add_action(open_terminal_action);
-    desktop_context_menu->add_separator();
-    desktop_context_menu->add_action(cut_action);
-    desktop_context_menu->add_action(copy_action);
-    desktop_context_menu->add_action(paste_action);
-    desktop_context_menu->add_action(directory_view->delete_action());
-    desktop_context_menu->add_action(directory_view->rename_action());
-    desktop_context_menu->add_separator();
-    desktop_context_menu->add_action(properties_action);
-
+    RefPtr<GUI::Menu> desktop_view_context_menu;
+    RefPtr<GUI::Menu> desktop_context_menu;
     RefPtr<GUI::Menu> file_context_menu;
     RefPtr<GUI::Action> file_context_menu_action_default_action;
 
@@ -539,6 +517,19 @@ ErrorOr<int> run_in_desktop_mode()
         if (index.is_valid()) {
             auto& node = directory_view->node(index);
             if (node.is_directory()) {
+                desktop_context_menu = GUI::Menu::construct("Directory View Directory"_string);
+
+                desktop_context_menu->add_action(file_manager_action);
+                desktop_context_menu->add_action(open_terminal_action);
+                desktop_context_menu->add_separator();
+                desktop_context_menu->add_action(cut_action);
+                desktop_context_menu->add_action(copy_action);
+                desktop_context_menu->add_action(paste_action);
+                desktop_context_menu->add_action(directory_view->delete_action());
+                desktop_context_menu->add_action(directory_view->rename_action());
+                desktop_context_menu->add_separator();
+                desktop_context_menu->add_action(properties_action);
+
                 desktop_context_menu->popup(event.screen_position(), file_manager_action);
             } else {
                 file_context_menu = GUI::Menu::construct("Directory View File"_string);
@@ -569,6 +560,17 @@ ErrorOr<int> run_in_desktop_mode()
                 file_context_menu->popup(event.screen_position(), file_context_menu_action_default_action);
             }
         } else {
+            desktop_view_context_menu = GUI::Menu::construct("Directory View"_string);
+
+            desktop_view_context_menu->add_action(directory_view->mkdir_action());
+            desktop_view_context_menu->add_action(directory_view->touch_action());
+            desktop_view_context_menu->add_action(paste_action);
+            desktop_view_context_menu->add_separator();
+            desktop_view_context_menu->add_action(file_manager_action);
+            desktop_view_context_menu->add_action(open_terminal_action);
+            desktop_view_context_menu->add_separator();
+            desktop_view_context_menu->add_action(display_properties_action);
+
             desktop_view_context_menu->popup(event.screen_position());
         }
     };
