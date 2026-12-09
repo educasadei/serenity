@@ -62,7 +62,6 @@ using namespace FileManager;
 static ErrorOr<int> run_in_desktop_mode();
 static ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString const& entry_focused_on_init);
 static void do_paste(ByteString const& target_directory, GUI::Window* window);
-static void do_create_link(Vector<ByteString> const& selected_file_paths, GUI::Window* window);
 static void do_create_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window);
 static void do_set_wallpaper(ByteString const& file_path, GUI::Window* window);
 static void do_unzip_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window);
@@ -193,16 +192,6 @@ void do_paste(ByteString const& target_directory, GUI::Window* window)
     if (!source_paths.is_empty()) {
         if (auto result = run_file_operation(file_operation, source_paths, target_directory, window); result.is_error())
             dbgln("Failed to paste files: {}", result.error());
-    }
-}
-
-void do_create_link(Vector<ByteString> const& selected_file_paths, GUI::Window* window)
-{
-    auto path = selected_file_paths.first();
-    auto destination = ByteString::formatted("{}/{}", Core::StandardPaths::desktop_directory(), LexicalPath::basename(path));
-    if (auto result = FileSystem::link_file(destination, path); result.is_error()) {
-        GUI::MessageBox::show(window, ByteString::formatted("Could not create desktop shortcut:\n{}", result.error()), "File Manager"sv,
-            GUI::MessageBox::Type::Error);
     }
 }
 
@@ -736,20 +725,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             },
             window);
 
-    auto shortcut_action
-        = GUI::Action::create(
-            "Create Desktop &Shortcut",
-            {},
-            TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/filetype-symlink.png"sv)),
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty()) {
-                    return;
-                }
-                do_create_link(paths, directory_view->window());
-            },
-            window);
-
     auto create_archive_action
         = GUI::Action::create(
             "Create &Archive",
@@ -1066,7 +1041,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 directory_context_menu->add_action(folder_specific_paste_action);
                 directory_context_menu->add_action(directory_view->delete_action());
                 directory_context_menu->add_action(directory_view->rename_action());
-                directory_context_menu->add_action(shortcut_action);
+                directory_context_menu->add_action(file_actions.shortcut_action());
                 directory_context_menu->add_action(create_archive_action);
                 directory_context_menu->add_separator();
                 directory_context_menu->add_action(properties_action);
@@ -1085,7 +1060,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 file_context_menu->add_action(paste_action);
                 file_context_menu->add_action(directory_view->delete_action());
                 file_context_menu->add_action(directory_view->rename_action());
-                file_context_menu->add_action(shortcut_action);
+                file_context_menu->add_action(file_actions.shortcut_action());
                 file_context_menu->add_action(create_archive_action);
                 file_context_menu->add_separator();
 

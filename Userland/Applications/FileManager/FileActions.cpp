@@ -51,6 +51,15 @@ void FileActions::do_copy(Vector<ByteString> const& paths, FileOperation file_op
     GUI::Clipboard::the().set_data(copy_text.string_view().bytes(), "text/uri-list");
 }
 
+void FileActions::do_create_link(ByteString const& path)
+{
+    auto destination = ByteString::formatted("{}/{}", Core::StandardPaths::desktop_directory(), LexicalPath::basename(path));
+    if (auto result = FileSystem::link_file(destination, path); result.is_error()) {
+        GUI::MessageBox::show(m_window, ByteString::formatted("Could not create desktop shortcut:\n{}", result.error()), "File Manager"sv,
+            GUI::MessageBox::Type::Error);
+    }
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -97,6 +106,14 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
                 if (FileSystem::is_directory(path))
                     spawn_terminal(m_window, path);
             }
+        },
+        m_window);
+
+    m_shortcut_action = GUI::Action::create(
+        "Create Desktop &Shortcut", MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/filetype-symlink.png"sv)),
+        [this](auto&) {
+            if (!m_selected_paths.is_empty())
+                do_create_link(m_selected_paths.first());
         },
         m_window);
 

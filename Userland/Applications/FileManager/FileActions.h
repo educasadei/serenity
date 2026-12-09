@@ -26,9 +26,11 @@ public:
     GUI::Action& copy_action() { return *m_copy_action; }
     GUI::Action& copy_path_action() { return *m_copy_path_action; }
     GUI::Action& open_terminal_action() { return *m_open_terminal_action; }
+    GUI::Action& shortcut_action() { return *m_shortcut_action; }
 
 private:
     void do_copy(Vector<ByteString> const&, FileOperation);
+    void do_create_link(ByteString const&);
 
     Vector<ByteString> m_selected_paths;
     RefPtr<DirectoryView> m_directory_view;
@@ -39,5 +41,6 @@ private:
     RefPtr<GUI::Action> m_copy_action;
     RefPtr<GUI::Action> m_copy_path_action;
     RefPtr<GUI::Action> m_open_terminal_action;
+    RefPtr<GUI::Action> m_shortcut_action;
 };
 }
