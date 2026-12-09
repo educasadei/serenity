@@ -7,6 +7,8 @@
 
 #include <AK/ByteString.h>
 #include <AK/Format.h>
+#include <AK/JsonObject.h>
+#include <AK/JsonObjectSerializer.h>
 #include <AK/LexicalPath.h>
 #include <AK/StringView.h>
 #include <LibCore/ArgsParser.h>
@@ -21,6 +23,7 @@ struct WorkItem {
     enum class Type {
         CreateDirectory,
         DeleteDirectory,
+        CreateTrashFile,
         CopyFile,
         MoveFile,
         DeleteFile,
@@ -36,6 +39,8 @@ static void report_warning(StringView message);
 static void report_error(StringView message);
 static ErrorOr<int> perform_copy(Vector<StringView> const& sources, ByteString const& destination);
 static ErrorOr<int> perform_move(Vector<StringView> const& sources, ByteString const& destination);
+static ErrorOr<int> perform_trash(Vector<StringView> const& sources);
+static ErrorOr<int> perform_restore(Vector<StringView> const& sources);
 static ErrorOr<int> perform_delete(Vector<StringView> const& sources);
 static ErrorOr<int> execute_work_items(Vector<WorkItem> const& items);
 static ErrorOr<NonnullOwnPtr<Core::File>> open_destination_file(ByteString const& destination, mode_t mode);
@@ -53,6 +58,11 @@ ErrorOr<int> serenity_main(Main::Arguments arguments)
 
     if (operation == "Delete")
         return perform_delete(paths);
+
+    if (operation == "Trash")
+        return perform_trash(paths);
+    if (operation == "Restore")
+        return perform_restore(paths);
 
     ByteString destination = paths.take_last();
     if (paths.is_empty())
@@ -179,6 +189,177 @@ ErrorOr<int> perform_move(Vector<StringView> const& sources, ByteString const& d
     return execute_work_items(items);
 }
 
+static ErrorOr<int> collect_restore_work_items(ByteString const& source, Vector<WorkItem>& items)
+{
+    auto trash_file_name = ByteString::formatted(".{}.trash", LexicalPath::basename(source));
+    auto parent_path = LexicalPath(source).parent().string();
+    auto trash_file_path = LexicalPath::join(parent_path, trash_file_name).string();
+    auto file = TRY(Core::File::open(trash_file_path, Core::File::OpenMode::Read));
+    auto file_contents = TRY(file->read_until_eof());
+    auto json = TRY(JsonValue::from_string(file_contents));
+    auto obj = json.as_object(); // FIXME: is_object
+    auto restore_path = obj.get_byte_string("restore_path"sv).release_value();
+    dbgln("restore_path: {}", restore_path);
+
+    items.append(WorkItem {
+        .type = WorkItem::Type::DeleteFile,
+        .source = trash_file_path,
+        .destination = {},
+        .size = 0, // TODO: maybe add size
+    });
+
+    auto const st = TRY(Core::System::lstat(source));
+    if (!S_ISDIR(st.st_mode)) {
+        // It's a file.
+        items.append(WorkItem {
+            .type = WorkItem::Type::MoveFile,
+            .source = source,
+            .destination = LexicalPath::join(parent_path, restore_path).string(),
+            .size = st.st_size,
+            .mode = st.st_mode,
+        });
+        return 0;
+    }
+
+    // It's a directory.
+    items.append(WorkItem {
+        .type = WorkItem::Type::CreateDirectory,
+        .source = {},
+        .destination = LexicalPath::join(parent_path, restore_path).string(),
+        .size = 0,
+        .mode = st.st_mode,
+    });
+
+    Core::DirIterator dt(source, Core::DirIterator::SkipParentAndBaseDir);
+    while (dt.has_next()) {
+        auto name = dt.next_path();
+        TRY(collect_move_work_items(
+            LexicalPath::join(source, name).string(),
+            LexicalPath::join(parent_path, restore_path).string(),
+            items));
+    }
+
+    items.append(WorkItem {
+        .type = WorkItem::Type::DeleteDirectory,
+        .source = source,
+        .destination = {},
+        .size = 0,
+    });
+
+    return 0;
+}
+
+ErrorOr<int> perform_restore(Vector<StringView> const& sources)
+{
+    Vector<WorkItem> items;
+
+    for (auto& source : sources) {
+        TRY(collect_restore_work_items(source, items));
+    }
+
+    return execute_work_items(items);
+}
+
+static Optional<ByteString> get_trash_path(ByteString const& path)
+{
+    auto lpath = LexicalPath(path).parent();
+    while (lpath.string() != "/") {
+        auto test = LexicalPath::join(lpath.string(), "Trash"sv).string();
+        if (!Core::System::stat(test).is_error())
+            return LexicalPath::join(lpath.string(), "Trash"sv).string();
+
+        lpath = lpath.parent();
+    }
+
+    return {};
+}
+
+static ErrorOr<int> collect_trash_work_items(ByteString const& source, Vector<WorkItem>& items)
+{
+    auto trash_path = get_trash_path(source);
+    if (!trash_path.has_value())
+        return Error::from_string_literal("Hmmm");
+
+    int duplicate_count = 0;
+    LexicalPath lexical_path(source);
+    auto parent_path = LexicalPath::canonicalized_path(trash_path.value());
+    auto title = lexical_path.title();
+    ByteString current_name = LexicalPath::join(parent_path, lexical_path.basename()).string();
+
+    while (!Core::System::stat(current_name).is_error()) {
+        ++duplicate_count;
+        StringBuilder basename;
+        basename.appendff("{} ({})", title, duplicate_count);
+        if (!lexical_path.extension().is_empty()) {
+            basename.append('.');
+            basename.append(lexical_path.extension());
+        }
+        current_name = LexicalPath::join(parent_path, basename.to_byte_string()).string();
+    }
+
+    dbgln("current_name: {}", current_name);
+
+    auto trash_file_path = ByteString::formatted(".{}.trash", LexicalPath::basename(current_name));
+    items.append(WorkItem {
+        .type = WorkItem::Type::CreateTrashFile,
+        .source = source,
+        .destination = LexicalPath::join(parent_path, trash_file_path.view()).string(),
+        .size = 0,
+        .mode = 0,
+    });
+
+    auto const st = TRY(Core::System::lstat(source));
+    if (!S_ISDIR(st.st_mode)) {
+        // It's a file.
+        items.append(WorkItem {
+            .type = WorkItem::Type::MoveFile,
+            .source = source,
+            .destination = current_name,
+            .size = st.st_size,
+            .mode = st.st_mode,
+        });
+        return 0;
+    }
+
+    // It's a directory.
+    items.append(WorkItem {
+        .type = WorkItem::Type::CreateDirectory,
+        .source = {},
+        .destination = current_name,
+        .size = 0,
+        .mode = st.st_mode,
+    });
+
+    Core::DirIterator dt(source, Core::DirIterator::SkipParentAndBaseDir);
+    while (dt.has_next()) {
+        auto name = dt.next_path();
+        TRY(collect_move_work_items(
+            LexicalPath::join(source, name).string(),
+            current_name,
+            items));
+    }
+
+    items.append(WorkItem {
+        .type = WorkItem::Type::DeleteDirectory,
+        .source = source,
+        .destination = {},
+        .size = 0,
+    });
+
+    return 0;
+}
+
+ErrorOr<int> perform_trash(Vector<StringView> const& sources)
+{
+    Vector<WorkItem> items;
+
+    for (auto& source : sources) {
+        TRY(collect_trash_work_items(source, items));
+    }
+
+    return execute_work_items(items);
+}
+
 static ErrorOr<int> collect_delete_work_items(ByteString const& source, Vector<WorkItem>& items)
 {
     if (auto const st = TRY(Core::System::lstat(source)); !S_ISDIR(st.st_mode)) {
@@ -214,6 +395,10 @@ ErrorOr<int> perform_delete(Vector<StringView> const& sources)
     Vector<WorkItem> items;
 
     for (auto& source : sources) {
+        auto path = LexicalPath::join(LexicalPath(source).parent().string(), ByteString::formatted(".{}.trash", LexicalPath::basename(source))).string();
+        if (!Core::System::stat(path).is_error()) {
+            TRY(collect_delete_work_items(path, items));
+        }
         TRY(collect_delete_work_items(source, items));
     }
 
@@ -229,6 +414,7 @@ ErrorOr<int> execute_work_items(Vector<WorkItem> const& items)
     off_t executed_work_bytes = 0;
 
     for (size_t i = 0; i < items.size(); ++i) {
+        dbgln("WorkItem destination: {}", items[i].destination);
         auto& item = items[i];
         off_t item_done = 0;
         auto print_progress = [&] {
@@ -279,6 +465,16 @@ ErrorOr<int> execute_work_items(Vector<WorkItem> const& items)
 
         case WorkItem::Type::DeleteDirectory: {
             TRY(Core::System::rmdir(item.source));
+            break;
+        }
+
+        case WorkItem::Type::CreateTrashFile: {
+            auto file = TRY(Core::File::open(item.destination, Core::File::OpenMode::Write));
+            StringBuilder builder;
+            auto obj = TRY(JsonObjectSerializer<>::try_create(builder));
+            TRY(obj.add("restore_path"sv, LexicalPath::relative_path(item.source, LexicalPath::dirname(item.destination))));
+            TRY(obj.finish());
+            TRY(file->write_until_depleted(builder.to_byte_string()));
             break;
         }
 
