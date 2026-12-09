@@ -17,6 +17,7 @@ stringify_gml(PropertiesWindowPDFTab.gml PropertiesWindowPDFTabGML.h properties_
 set(SOURCES
     DesktopWidget.cpp
     DirectoryView.cpp
+    FileActions.cpp
     FileOperationProgressWidget.cpp
     FileUtils.cpp
     main.cpp
