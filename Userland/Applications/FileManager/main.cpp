@@ -10,18 +10,14 @@
 #include "DesktopWidget.h"
 #include "DirectoryView.h"
 #include "FileActions.h"
-#include "FileUtils.h"
 #include "PropertiesWindow.h"
 #include <AK/LexicalPath.h>
-#include <AK/StringBuilder.h>
 #include <AK/Try.h>
 #include <Applications/FileManager/FileManagerWindowGML.h>
 #include <LibConfig/Client.h>
 #include <LibConfig/Listener.h>
 #include <LibCore/ArgsParser.h>
 #include <LibCore/Process.h>
-#include <LibCore/StandardPaths.h>
-#include <LibCore/System.h>
 #include <LibDesktop/Launcher.h>
 #include <LibFileSystem/FileSystem.h>
 #include <LibFileSystem/TempFile.h>
@@ -29,11 +25,9 @@
 #include <LibGUI/ActionGroup.h>
 #include <LibGUI/Application.h>
 #include <LibGUI/BoxLayout.h>
-#include <LibGUI/Clipboard.h>
 #include <LibGUI/Desktop.h>
 #include <LibGUI/FileIconProvider.h>
 #include <LibGUI/FileSystemModel.h>
-#include <LibGUI/InputBox.h>
 #include <LibGUI/Menu.h>
 #include <LibGUI/Menubar.h>
 #include <LibGUI/MessageBox.h>
@@ -47,14 +41,9 @@
 #include <LibGUI/TreeView.h>
 #include <LibGUI/Widget.h>
 #include <LibGUI/Window.h>
-#include <LibGfx/Palette.h>
 #include <LibMain/Main.h>
 #include <LibURL/URL.h>
-#include <pthread.h>
 #include <signal.h>
-#include <stdio.h>
-#include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 using namespace FileManager;
