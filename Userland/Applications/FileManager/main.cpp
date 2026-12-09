@@ -245,7 +245,7 @@ ErrorOr<int> run_in_desktop_mode()
                 desktop_context_menu->add_action(file_actions.cut_action());
                 desktop_context_menu->add_action(file_actions.copy_action());
                 desktop_context_menu->add_action(file_actions.paste_action());
-                desktop_context_menu->add_action(directory_view->delete_action());
+                desktop_context_menu->add_action(file_actions.delete_action());
                 desktop_context_menu->add_action(directory_view->rename_action());
                 desktop_context_menu->add_separator();
                 desktop_context_menu->add_action(file_actions.properties_action());
@@ -261,7 +261,7 @@ ErrorOr<int> run_in_desktop_mode()
                 file_context_menu->add_action(file_actions.cut_action());
                 file_context_menu->add_action(file_actions.copy_action());
                 file_context_menu->add_action(file_actions.paste_action());
-                file_context_menu->add_action(directory_view->delete_action());
+                file_context_menu->add_action(file_actions.delete_action());
                 file_context_menu->add_action(directory_view->rename_action());
                 file_context_menu->add_action(file_actions.create_archive_action());
                 file_context_menu->add_separator();
@@ -526,22 +526,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         },
         window);
 
-    auto tree_view_delete_action = GUI::CommonActions::make_delete_action(
-        [&](auto&) {
-            delete_paths(tree_view_selected_file_paths(), true, window);
-        },
-        &tree_view);
-
-    // This is a little awkward. The menu action does something different depending on which view has focus.
-    // It would be nice to find a good abstraction for this instead of creating a branching action like this.
-    auto focus_dependent_delete_action = GUI::CommonActions::make_delete_action([&](auto&) {
-        if (tree_view.is_focused())
-            tree_view_delete_action->activate();
-        else
-            directory_view->delete_action().activate();
-    });
-    focus_dependent_delete_action->set_enabled(false);
-
     auto new_window_action = GUI::Action::create("&New Window", { Mod_Ctrl, Key_N }, TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/new-window.png"sv)), [&](GUI::Action const&) {
         Desktop::Launcher::open(URL::create_with_file_scheme(directory_view->path()));
     });
@@ -550,7 +534,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     file_menu->add_action(new_window_action);
     file_menu->add_action(file_actions.mkdir_action());
     file_menu->add_action(file_actions.touch_action());
-    file_menu->add_action(focus_dependent_delete_action);
+    file_menu->add_action(file_actions.delete_action());
     file_menu->add_action(directory_view->rename_action());
     file_menu->add_separator();
     file_menu->add_action(file_actions.properties_action());
@@ -635,7 +619,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     main_toolbar.add_action(file_actions.touch_action());
     main_toolbar.add_separator();
 
-    main_toolbar.add_action(focus_dependent_delete_action);
+    main_toolbar.add_action(file_actions.delete_action());
     main_toolbar.add_action(directory_view->rename_action());
 
     main_toolbar.add_separator();
@@ -704,8 +688,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     };
 
     directory_view->on_selection_change = [&](auto&) {
-        focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && tree_view.is_focused())
-            || (!directory_view->current_view().selection().is_empty() && access(directory_view->path().characters(), W_OK) == 0));
         if (directory_view->active_widget()->is_focused())
             file_actions.update_selected_paths(directory_view->selected_file_paths());
     };
@@ -732,7 +714,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 directory_context_menu->add_action(file_actions.copy_action());
                 directory_context_menu->add_action(file_actions.copy_path_action());
                 directory_context_menu->add_action(file_actions.paste_action());
-                directory_context_menu->add_action(directory_view->delete_action());
+                directory_context_menu->add_action(file_actions.delete_action());
                 directory_context_menu->add_action(directory_view->rename_action());
                 directory_context_menu->add_action(file_actions.shortcut_action());
                 directory_context_menu->add_action(file_actions.create_archive_action());
@@ -751,7 +733,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 file_context_menu->add_action(file_actions.copy_action());
                 file_context_menu->add_action(file_actions.copy_path_action());
                 file_context_menu->add_action(file_actions.paste_action());
-                file_context_menu->add_action(directory_view->delete_action());
+                file_context_menu->add_action(file_actions.delete_action());
                 file_context_menu->add_action(directory_view->rename_action());
                 file_context_menu->add_action(file_actions.shortcut_action());
                 file_context_menu->add_action(file_actions.create_archive_action());
@@ -787,8 +769,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     };
 
     tree_view.on_selection_change = [&] {
-        focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && tree_view.is_focused())
-            || !directory_view->current_view().selection().is_empty());
         if (tree_view.is_focused())
             file_actions.update_selected_paths(tree_view_selected_file_paths());
 
@@ -807,12 +787,9 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             return;
         TemporaryChange change(is_reacting_to_tree_view_selection_change, true);
         directory_view->open(path);
-        directory_view->delete_action().set_enabled(!tree_view.selection().is_empty());
     };
 
-    tree_view.on_focus_change = [&](bool has_focus, [[maybe_unused]] GUI::FocusSource const source) {
-        focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && has_focus)
-            || !directory_view->current_view().selection().is_empty());
+    tree_view.on_focus_change = [&](bool has_focus, auto) {
         if (has_focus)
             file_actions.update_selected_paths(tree_view_selected_file_paths());
         else
@@ -832,7 +809,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             tree_view_directory_context_menu->add_action(file_actions.copy_action());
             tree_view_directory_context_menu->add_action(file_actions.copy_path_action());
             tree_view_directory_context_menu->add_action(file_actions.paste_action());
-            tree_view_directory_context_menu->add_action(tree_view_delete_action);
+            tree_view_directory_context_menu->add_action(file_actions.delete_action());
             tree_view_directory_context_menu->add_separator();
             tree_view_directory_context_menu->add_action(file_actions.properties_action());
 

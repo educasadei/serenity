@@ -34,6 +34,7 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
 
     bool can_modify_selected_paths = !m_selected_paths.is_empty() && all_of(m_selected_paths, FileSystem::can_delete_or_move);
     m_cut_action->set_enabled(can_modify_selected_paths);
+    m_delete_action->set_enabled(can_modify_selected_paths);
 
     bool can_modify_current_path = !Core::System::access(m_directory_view->path(), W_OK).is_error();
     m_mkdir_action->set_enabled(can_modify_current_path);
@@ -41,6 +42,12 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     m_paste_action->set_enabled(can_modify_current_path && GUI::Clipboard::the().fetch_mime_type() == "text/uri-list");
 
     m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
+}
+
+void FileActions::do_delete(Vector<ByteString> const& paths, bool should_confirm)
+{
+    delete_paths(paths, should_confirm, m_window);
+    m_directory_view->current_view().selection().clear();
 }
 
 void FileActions::do_copy(Vector<ByteString> const& paths, FileOperation file_operation)
@@ -366,6 +373,12 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         "New &File...", { Mod_Ctrl | Mod_Shift, Key_F }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/new.png"sv)),
         [this](auto&) {
             do_touch();
+        },
+        m_window);
+
+    m_delete_action = GUI::CommonActions::make_delete_action(
+        [this](auto&) {
+            do_delete(m_selected_paths, true);
         },
         m_window);
 

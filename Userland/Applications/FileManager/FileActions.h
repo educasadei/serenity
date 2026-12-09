@@ -34,8 +34,10 @@ public:
     GUI::Action& paste_action() { return *m_paste_action; }
     GUI::Action& mkdir_action() { return *m_mkdir_action; }
     GUI::Action& touch_action() { return *m_touch_action; }
+    GUI::Action& delete_action() { return *m_delete_action; }
 
 private:
+    void do_delete(Vector<ByteString> const&, bool should_confirm);
     void do_copy(Vector<ByteString> const&, FileOperation);
     void do_paste(ByteString const&);
     void do_create_link(ByteString const&);
@@ -63,5 +65,6 @@ private:
     RefPtr<GUI::Action> m_paste_action;
     RefPtr<GUI::Action> m_mkdir_action;
     RefPtr<GUI::Action> m_touch_action;
+    RefPtr<GUI::Action> m_delete_action;
 };
 }
