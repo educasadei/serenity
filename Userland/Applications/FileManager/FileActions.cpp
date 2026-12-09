@@ -37,6 +37,7 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
 
     bool can_modify_current_path = !Core::System::access(m_directory_view->path(), W_OK).is_error();
     m_mkdir_action->set_enabled(can_modify_current_path);
+    m_touch_action->set_enabled(can_modify_current_path);
     m_paste_action->set_enabled(can_modify_current_path && GUI::Clipboard::the().fetch_mime_type() == "text/uri-list");
 
     m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
@@ -227,6 +228,34 @@ void FileActions::do_mkdir()
     }
 }
 
+void FileActions::do_touch()
+{
+    String value;
+    auto icon = MUST(Gfx::Bitmap::load_from_uri("resource://icons/32x32/filetype-unknown.png"sv));
+    if (GUI::InputBox::show(m_window, value, "Enter a name:"sv, "New File"sv, GUI::InputType::NonemptyText, {}, move(icon)) == GUI::InputBox::ExecResult::OK) {
+        auto new_file_path = LexicalPath::canonicalized_path(ByteString::formatted("{}/{}", m_directory_view->path(), value));
+        struct stat st;
+        int rc = stat(new_file_path.characters(), &st);
+        if ((rc < 0 && errno != ENOENT)) {
+            auto saved_errno = errno;
+            GUI::MessageBox::show(m_window, ByteString::formatted("stat(\"{}\") failed: {}", new_file_path, strerror(saved_errno)), "Error"sv, GUI::MessageBox::Type::Error);
+            return;
+        }
+        if (rc == 0) {
+            GUI::MessageBox::show(m_window, ByteString::formatted("{}: Already exists", new_file_path), "Error"sv, GUI::MessageBox::Type::Error);
+            return;
+        }
+        int fd = creat(new_file_path.characters(), 0666);
+        if (fd < 0) {
+            auto saved_errno = errno;
+            GUI::MessageBox::show(m_window, ByteString::formatted("creat(\"{}\") failed: {}", new_file_path, strerror(saved_errno)), "Error"sv, GUI::MessageBox::Type::Error);
+            return;
+        }
+        rc = close(fd);
+        VERIFY(rc >= 0);
+    }
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -330,6 +359,13 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         "&New Directory...", { Mod_Ctrl | Mod_Shift, Key_N }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/mkdir.png"sv)),
         [this](auto&) {
             do_mkdir();
+        },
+        m_window);
+
+    m_touch_action = GUI::Action::create(
+        "New &File...", { Mod_Ctrl | Mod_Shift, Key_F }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/new.png"sv)),
+        [this](auto&) {
+            do_touch();
         },
         m_window);
 

@@ -33,6 +33,7 @@ public:
     GUI::Action& properties_action() { return *m_properties_action; }
     GUI::Action& paste_action() { return *m_paste_action; }
     GUI::Action& mkdir_action() { return *m_mkdir_action; }
+    GUI::Action& touch_action() { return *m_touch_action; }
 
 private:
     void do_copy(Vector<ByteString> const&, FileOperation);
@@ -43,6 +44,7 @@ private:
     void do_set_wallpaper(ByteString const&);
     void do_show_properties(ByteString const&, bool);
     void do_mkdir();
+    void do_touch();
 
     Vector<ByteString> m_selected_paths;
     RefPtr<DirectoryView> m_directory_view;
@@ -60,5 +62,6 @@ private:
     RefPtr<GUI::Action> m_properties_action;
     RefPtr<GUI::Action> m_paste_action;
     RefPtr<GUI::Action> m_mkdir_action;
+    RefPtr<GUI::Action> m_touch_action;
 };
 }
