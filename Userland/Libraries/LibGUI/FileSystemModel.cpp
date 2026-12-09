@@ -681,7 +681,7 @@ Icon FileSystemModel::icon_for(Node const& node) const
         }
         if (node.full_path() == Core::StandardPaths::desktop_directory())
             return FileIconProvider::desktop_directory_icon();
-        if (node.is_selected() && node.is_accessible_directory)
+        if (node.is_selected() && node.is_accessible_directory && node.name != "Trash"sv)
             return FileIconProvider::directory_open_icon();
     }
 
