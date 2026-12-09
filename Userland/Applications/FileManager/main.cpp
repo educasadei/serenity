@@ -62,7 +62,6 @@ using namespace FileManager;
 static ErrorOr<int> run_in_desktop_mode();
 static ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString const& entry_focused_on_init);
 static void do_paste(ByteString const& target_directory, GUI::Window* window);
-static void do_set_wallpaper(ByteString const& file_path, GUI::Window* window);
 static void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window);
 static bool add_launch_handler_actions_to_menu(RefPtr<GUI::Menu>& menu, DirectoryView const& directory_view, ByteString const& full_path, RefPtr<GUI::Action>& default_action);
 
@@ -193,23 +192,6 @@ void do_paste(ByteString const& target_directory, GUI::Window* window)
     }
 }
 
-void do_set_wallpaper(ByteString const& file_path, GUI::Window* window)
-{
-    auto show_error = [&] {
-        GUI::MessageBox::show(window, ByteString::formatted("Failed to set {} as wallpaper.", file_path), "Failed to set wallpaper"sv, GUI::MessageBox::Type::Error);
-    };
-
-    constexpr auto scale_factor = 1;
-    auto bitmap_or_error = Gfx::Bitmap::load_from_file(file_path, scale_factor, GUI::Desktop::the().rect().size());
-    if (bitmap_or_error.is_error()) {
-        show_error();
-        return;
-    }
-
-    if (!GUI::Desktop::the().set_wallpaper(bitmap_or_error.release_value(), file_path))
-        show_error();
-}
-
 void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window)
 {
     ErrorOr<RefPtr<PropertiesWindow>> properties_or_error = nullptr;
@@ -290,19 +272,6 @@ ErrorOr<int> run_in_desktop_mode()
 
     auto file_actions = FileActions(directory_view, window);
 
-    auto set_wallpaper_action
-        = GUI::Action::create(
-            "Set as Desktop &Wallpaper",
-            TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-display-settings.png"sv)),
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty())
-                    return;
-
-                do_set_wallpaper(paths.first(), directory_view->window());
-            },
-            window);
-
     auto properties_action = GUI::CommonActions::make_properties_action(
         [&](auto&) {
             ByteString path = directory_view->path();
@@ -379,7 +348,7 @@ ErrorOr<int> run_in_desktop_mode()
                 file_context_menu->add_separator();
 
                 if (Gfx::Bitmap::is_path_a_supported_image_format(node.name)) {
-                    file_context_menu->add_action(set_wallpaper_action);
+                    file_context_menu->add_action(file_actions.set_wallpaper_action());
                     file_context_menu->add_separator();
                 }
 
@@ -617,19 +586,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                     if (FileSystem::is_directory(path))
                         Desktop::Launcher::open(URL::create_with_file_scheme(path));
                 }
-            },
-            window);
-
-    auto set_wallpaper_action
-        = GUI::Action::create(
-            "Set as Desktop &Wallpaper",
-            TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-display-settings.png"sv)),
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty())
-                    return;
-
-                do_set_wallpaper(paths.first(), directory_view->window());
             },
             window);
 
@@ -935,7 +891,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 file_context_menu->add_separator();
 
                 if (Gfx::Bitmap::is_path_a_supported_image_format(node.name)) {
-                    file_context_menu->add_action(set_wallpaper_action);
+                    file_context_menu->add_action(file_actions.set_wallpaper_action());
                     file_context_menu->add_separator();
                 }
 

@@ -137,6 +137,23 @@ void FileActions::do_unzip_archive(ByteString const& archive_file_path)
     }
 }
 
+void FileActions::do_set_wallpaper(ByteString const& file_path)
+{
+    auto show_error = [&] {
+        GUI::MessageBox::show(m_window, ByteString::formatted("Failed to set {} as wallpaper.", file_path), "Failed to set wallpaper"sv, GUI::MessageBox::Type::Error);
+    };
+
+    constexpr auto scale_factor = 1;
+    auto bitmap_or_error = Gfx::Bitmap::load_from_file(file_path, scale_factor, GUI::Desktop::the().rect().size());
+    if (bitmap_or_error.is_error()) {
+        show_error();
+        return;
+    }
+
+    if (!GUI::Desktop::the().set_wallpaper(bitmap_or_error.release_value(), file_path))
+        show_error();
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -207,6 +224,14 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         [this](auto&) {
             if (!m_selected_paths.is_empty())
                 do_unzip_archive(m_selected_paths.first());
+        },
+        m_window);
+
+    m_set_wallpaper_action = GUI::Action::create(
+        "Set as Desktop &Wallpaper", MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-display-settings.png"sv)),
+        [this](auto&) {
+            if (!m_selected_paths.is_empty())
+                do_set_wallpaper(m_selected_paths.first());
         },
         m_window);
 
