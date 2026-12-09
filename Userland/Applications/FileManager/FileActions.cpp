@@ -112,6 +112,31 @@ void FileActions::do_create_archive(Vector<ByteString> const& paths)
     }
 }
 
+void FileActions::do_unzip_archive(ByteString const& archive_file_path)
+{
+    ByteString output_directory_path = archive_file_path.substring(0, archive_file_path.length() - 4);
+
+    pid_t unzip_pid = fork();
+    if (unzip_pid < 0) {
+        perror("fork");
+        VERIFY_NOT_REACHED();
+    }
+
+    if (!unzip_pid) {
+        int rc = execlp("/bin/unzip", "/bin/unzip", "-d", output_directory_path.characters(), archive_file_path.characters(), nullptr);
+        if (rc < 0) {
+            perror("execlp");
+            _exit(1);
+        }
+    } else {
+        // FIXME: this could probably be tied in with the new file operation progress tracking
+        int status;
+        int rc = waitpid(unzip_pid, &status, 0);
+        if (rc < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+            GUI::MessageBox::show(m_window, "Could not extract archive"sv, "Extract Archive Error"sv, GUI::MessageBox::Type::Error);
+    }
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -174,6 +199,14 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         [this](auto&) {
             if (!m_selected_paths.is_empty())
                 do_create_archive(m_selected_paths);
+        },
+        m_window);
+
+    m_unzip_archive_action = GUI::Action::create(
+        "E&xtract Here",
+        [this](auto&) {
+            if (!m_selected_paths.is_empty())
+                do_unzip_archive(m_selected_paths.first());
         },
         m_window);
 

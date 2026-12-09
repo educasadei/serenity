@@ -28,11 +28,13 @@ public:
     GUI::Action& open_terminal_action() { return *m_open_terminal_action; }
     GUI::Action& shortcut_action() { return *m_shortcut_action; }
     GUI::Action& create_archive_action() { return *m_create_archive_action; }
+    GUI::Action& unzip_archive_action() { return *m_unzip_archive_action; }
 
 private:
     void do_copy(Vector<ByteString> const&, FileOperation);
     void do_create_link(ByteString const&);
     void do_create_archive(Vector<ByteString> const&);
+    void do_unzip_archive(ByteString const&);
 
     Vector<ByteString> m_selected_paths;
     RefPtr<DirectoryView> m_directory_view;
@@ -45,5 +47,6 @@ private:
     RefPtr<GUI::Action> m_open_terminal_action;
     RefPtr<GUI::Action> m_shortcut_action;
     RefPtr<GUI::Action> m_create_archive_action;
+    RefPtr<GUI::Action> m_unzip_archive_action;
 };
 }

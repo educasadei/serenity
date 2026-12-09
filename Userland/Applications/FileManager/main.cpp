@@ -63,7 +63,6 @@ static ErrorOr<int> run_in_desktop_mode();
 static ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString const& entry_focused_on_init);
 static void do_paste(ByteString const& target_directory, GUI::Window* window);
 static void do_set_wallpaper(ByteString const& file_path, GUI::Window* window);
-static void do_unzip_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window);
 static void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window);
 static bool add_launch_handler_actions_to_menu(RefPtr<GUI::Menu>& menu, DirectoryView const& directory_view, ByteString const& full_path, RefPtr<GUI::Action>& default_action);
 
@@ -211,32 +210,6 @@ void do_set_wallpaper(ByteString const& file_path, GUI::Window* window)
         show_error();
 }
 
-void do_unzip_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window)
-{
-    ByteString archive_file_path = selected_file_paths.first();
-    ByteString output_directory_path = archive_file_path.substring(0, archive_file_path.length() - 4);
-
-    pid_t unzip_pid = fork();
-    if (unzip_pid < 0) {
-        perror("fork");
-        VERIFY_NOT_REACHED();
-    }
-
-    if (!unzip_pid) {
-        int rc = execlp("/bin/unzip", "/bin/unzip", "-d", output_directory_path.characters(), archive_file_path.characters(), nullptr);
-        if (rc < 0) {
-            perror("execlp");
-            _exit(1);
-        }
-    } else {
-        // FIXME: this could probably be tied in with the new file operation progress tracking
-        int status;
-        int rc = waitpid(unzip_pid, &status, 0);
-        if (rc < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
-            GUI::MessageBox::show(window, "Could not extract archive"sv, "Extract Archive Error"sv, GUI::MessageBox::Type::Error);
-    }
-}
-
 void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window)
 {
     ErrorOr<RefPtr<PropertiesWindow>> properties_or_error = nullptr;
@@ -316,18 +289,6 @@ ErrorOr<int> run_in_desktop_mode()
     directory_view->set_name("directory_view");
 
     auto file_actions = FileActions(directory_view, window);
-
-    auto unzip_archive_action
-        = GUI::Action::create(
-            "E&xtract Here",
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty())
-                    return;
-
-                do_unzip_archive(paths, directory_view->window());
-            },
-            window);
 
     auto set_wallpaper_action
         = GUI::Action::create(
@@ -423,7 +384,7 @@ ErrorOr<int> run_in_desktop_mode()
                 }
 
                 if (node.full_path().ends_with(".zip"sv, AK::CaseSensitivity::CaseInsensitive)) {
-                    file_context_menu->add_action(unzip_archive_action);
+                    file_context_menu->add_action(file_actions.unzip_archive_action());
                     file_context_menu->add_separator();
                 }
 
@@ -656,18 +617,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                     if (FileSystem::is_directory(path))
                         Desktop::Launcher::open(URL::create_with_file_scheme(path));
                 }
-            },
-            window);
-
-    auto unzip_archive_action
-        = GUI::Action::create(
-            "E&xtract Here",
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty())
-                    return;
-
-                do_unzip_archive(paths, directory_view->window());
             },
             window);
 
@@ -991,7 +940,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 }
 
                 if (node.full_path().ends_with(".zip"sv, AK::CaseSensitivity::CaseInsensitive)) {
-                    file_context_menu->add_action(unzip_archive_action);
+                    file_context_menu->add_action(file_actions.unzip_archive_action());
                     file_context_menu->add_separator();
                 }
 
