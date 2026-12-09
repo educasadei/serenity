@@ -34,6 +34,7 @@ static Icon s_home_directory_icon;
 static Icon s_home_directory_open_icon;
 static Icon s_git_directory_icon;
 static Icon s_git_directory_open_icon;
+static Icon s_trash_directory_icon;
 static Icon s_file_icon;
 static Icon s_symlink_icon;
 static Icon s_socket_icon;
@@ -86,6 +87,7 @@ static void initialize_if_needed()
     s_file_icon = Icon::default_icon("filetype-unknown"sv);
     s_symlink_icon = Icon::default_icon("filetype-symlink"sv);
     s_socket_icon = Icon::default_icon("filetype-socket"sv);
+    s_trash_directory_icon = Icon::default_icon("recycle-bin"sv);
 
     initialize_filetype_image_icon_if_needed();
     initialize_executable_icon_if_needed();
@@ -253,6 +255,8 @@ Icon FileIconProvider::icon_for_path(StringView path, mode_t mode)
             return s_inaccessible_directory_icon;
         if (path.ends_with(".git"sv))
             return s_git_directory_icon;
+        if (path.ends_with("Trash"sv))
+            return s_trash_directory_icon;
         return s_directory_icon;
     }
     if (S_ISLNK(mode)) {
