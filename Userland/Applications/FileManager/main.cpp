@@ -9,6 +9,7 @@
 
 #include "DesktopWidget.h"
 #include "DirectoryView.h"
+#include "FileActions.h"
 #include "FileUtils.h"
 #include "PropertiesWindow.h"
 #include <AK/LexicalPath.h>
@@ -394,6 +395,8 @@ ErrorOr<int> run_in_desktop_mode()
     auto directory_view = TRY(desktop_widget->try_add<DirectoryView>(DirectoryView::Mode::Desktop));
     directory_view->set_name("directory_view");
 
+    auto file_actions = FileActions(directory_view, window);
+
     auto cut_action = GUI::CommonActions::make_cut_action(
         [&](auto&) {
             auto paths = directory_view->selected_file_paths();
@@ -455,6 +458,7 @@ ErrorOr<int> run_in_desktop_mode()
     directory_view->on_selection_change = [&](GUI::AbstractView const& view) {
         cut_action->set_enabled(!view.selection().is_empty());
         copy_action->set_enabled(!view.selection().is_empty());
+        file_actions.update_selected_paths(directory_view->selected_file_paths());
     };
 
     auto properties_action = GUI::CommonActions::make_properties_action(
@@ -761,6 +765,8 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         });
         return paths;
     };
+
+    auto file_actions = FileActions(directory_view, window);
 
     auto select_all_action = GUI::CommonActions::make_select_all_action([&](auto&) {
         directory_view->current_view().select_all();
@@ -1090,6 +1096,12 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             dbgln("Breadcrumb path '{}' doesn't exist", selected_path);
             breadcrumbbar.set_current_path(directory_view->path());
         }
+
+        if (directory_view->active_widget()->is_focused()) {
+            file_actions.update_selected_paths(directory_view->selected_file_paths());
+        } else if (tree_view.is_focused()) {
+            file_actions.update_selected_paths(tree_view_selected_file_paths());
+        }
     };
 
     directory_view->on_path_change = [&](ByteString const& new_path, bool can_read_in_path, bool can_write_in_path) {
@@ -1142,6 +1154,8 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         copy_path_action->set_text(selection.size() > 1 ? "Copy Paths" : "Copy Path");
         focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && tree_view.is_focused())
             || (!directory_view->current_view().selection().is_empty() && access(directory_view->path().characters(), W_OK) == 0));
+        if (directory_view->active_widget()->is_focused())
+            file_actions.update_selected_paths(directory_view->selected_file_paths());
     };
 
     auto directory_open_action = GUI::Action::create("Open", TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/open.png"sv)), [&](auto&) {
@@ -1226,6 +1240,8 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     tree_view.on_selection_change = [&] {
         focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && tree_view.is_focused())
             || !directory_view->current_view().selection().is_empty());
+        if (tree_view.is_focused())
+            file_actions.update_selected_paths(tree_view_selected_file_paths());
 
         if (tree_view.selection().is_empty())
             return;
@@ -1250,6 +1266,10 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     tree_view.on_focus_change = [&](bool has_focus, [[maybe_unused]] GUI::FocusSource const source) {
         focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && has_focus)
             || !directory_view->current_view().selection().is_empty());
+        if (has_focus)
+            file_actions.update_selected_paths(tree_view_selected_file_paths());
+        else
+            file_actions.update_selected_paths(directory_view->selected_file_paths());
     };
 
     tree_view.on_context_menu_request = [&](GUI::ModelIndex const& index, GUI::ContextMenuEvent const& event) {
