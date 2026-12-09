@@ -30,9 +30,12 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     m_selected_paths = paths;
 
     m_copy_action->set_enabled(!m_selected_paths.is_empty());
+    m_copy_path_action->set_enabled(!m_selected_paths.is_empty());
 
     bool can_modify_selected_paths = !m_selected_paths.is_empty() && all_of(m_selected_paths, FileSystem::can_delete_or_move);
     m_cut_action->set_enabled(can_modify_selected_paths);
+
+    m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
 }
 
 void FileActions::do_copy(Vector<ByteString> const& paths, FileOperation file_operation)
@@ -61,6 +64,18 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
     m_copy_action = GUI::CommonActions::make_copy_action(
         [this](auto&) {
             do_copy(m_selected_paths, FileOperation::Copy);
+        },
+        m_window);
+
+    m_copy_path_action = GUI::Action::create(
+        "Copy Path",
+        [this](auto&) {
+            if (m_selected_paths.is_empty())
+                return;
+
+            StringBuilder joined_paths_builder;
+            joined_paths_builder.join('\n', m_selected_paths.span());
+            GUI::Clipboard::the().set_plain_text(joined_paths_builder.string_view());
         },
         m_window);
 

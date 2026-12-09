@@ -735,22 +735,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         directory_view->current_view().select_all();
     });
 
-    auto copy_path_action = GUI::Action::create(
-        "Copy Path", [&](GUI::Action const&) {
-            Vector<ByteString> selected_paths;
-            if (directory_view->active_widget()->is_focused()) {
-                selected_paths = directory_view->selected_file_paths();
-            } else if (tree_view.is_focused()) {
-                selected_paths = tree_view_selected_file_paths();
-            }
-            VERIFY(!selected_paths.is_empty());
-
-            StringBuilder joined_paths_builder;
-            joined_paths_builder.join('\n', selected_paths.span());
-            GUI::Clipboard::the().set_plain_text(joined_paths_builder.string_view());
-        },
-        window);
-
     auto open_in_new_window_action
         = GUI::Action::create(
             "Open in New &Window",
@@ -1086,9 +1070,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
         progressbar.set_visible(true);
     };
 
-    directory_view->on_selection_change = [&](GUI::AbstractView& view) {
-        auto& selection = view.selection();
-        copy_path_action->set_text(selection.size() > 1 ? "Copy Paths" : "Copy Path");
+    directory_view->on_selection_change = [&](auto&) {
         focus_dependent_delete_action->set_enabled((!tree_view.selection().is_empty() && tree_view.is_focused())
             || (!directory_view->current_view().selection().is_empty() && access(directory_view->path().characters(), W_OK) == 0));
         if (directory_view->active_widget()->is_focused())
@@ -1118,7 +1100,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 directory_context_menu->add_separator();
                 directory_context_menu->add_action(file_actions.cut_action());
                 directory_context_menu->add_action(file_actions.copy_action());
-                directory_context_menu->add_action(copy_path_action);
+                directory_context_menu->add_action(file_actions.copy_path_action());
                 directory_context_menu->add_action(folder_specific_paste_action);
                 directory_context_menu->add_action(directory_view->delete_action());
                 directory_context_menu->add_action(directory_view->rename_action());
@@ -1137,7 +1119,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
 
                 file_context_menu->add_action(file_actions.cut_action());
                 file_context_menu->add_action(file_actions.copy_action());
-                file_context_menu->add_action(copy_path_action);
+                file_context_menu->add_action(file_actions.copy_path_action());
                 file_context_menu->add_action(paste_action);
                 file_context_menu->add_action(directory_view->delete_action());
                 file_context_menu->add_action(directory_view->rename_action());
@@ -1218,7 +1200,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             tree_view_directory_context_menu->add_action(directory_view->touch_action());
             tree_view_directory_context_menu->add_action(file_actions.cut_action());
             tree_view_directory_context_menu->add_action(file_actions.copy_action());
-            tree_view_directory_context_menu->add_action(copy_path_action);
+            tree_view_directory_context_menu->add_action(file_actions.copy_path_action());
             tree_view_directory_context_menu->add_action(paste_action);
             tree_view_directory_context_menu->add_action(tree_view_delete_action);
             tree_view_directory_context_menu->add_separator();
