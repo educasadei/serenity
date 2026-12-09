@@ -36,9 +36,12 @@ public:
     GUI::Action& touch_action() { return *m_touch_action; }
     GUI::Action& delete_action() { return *m_delete_action; }
     GUI::Action& rename_action() { return *m_rename_action; }
+    GUI::Action& trash_or_restore_action();
 
 private:
     void do_delete(Vector<ByteString> const&, bool should_confirm);
+    void do_trash(Vector<ByteString> const&);
+    void do_restore(Vector<ByteString> const&);
     void do_copy(Vector<ByteString> const&, FileOperation);
     void do_paste(ByteString const&);
     void do_create_link(ByteString const&);
@@ -69,5 +72,7 @@ private:
     RefPtr<GUI::Action> m_delete_action;
     RefPtr<GUI::Action> m_force_delete_action;
     RefPtr<GUI::Action> m_rename_action;
+    RefPtr<GUI::Action> m_trash_action;
+    RefPtr<GUI::Action> m_restore_action;
 };
 }

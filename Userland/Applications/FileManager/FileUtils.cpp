@@ -5,8 +5,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#include "FileUtils.h"
 #include "FileOperationProgressWidget.h"
+#include "FileUtils.h"
 #include <AK/LexicalPath.h>
 #include <LibCore/MimeData.h>
 #include <LibCore/System.h>
@@ -62,6 +62,12 @@ ErrorOr<void> run_file_operation(FileOperation operation, Vector<ByteString> con
         case FileOperation::Move:
             file_operation_args.append("Move"sv);
             break;
+        case FileOperation::Trash:
+            file_operation_args.append("Trash"sv);
+            break;
+        case FileOperation::Restore:
+            file_operation_args.append("Restore"sv);
+            break;
         case FileOperation::Delete:
             file_operation_args.append("Delete"sv);
             break;
@@ -72,7 +78,7 @@ ErrorOr<void> run_file_operation(FileOperation operation, Vector<ByteString> con
         for (auto& source : sources)
             file_operation_args.append(source.view());
 
-        if (operation != FileOperation::Delete)
+        if (operation != FileOperation::Delete && operation != FileOperation::Trash && operation != FileOperation::Restore)
             file_operation_args.append(destination.view());
 
         TRY(Core::System::exec(file_operation_args.first(), file_operation_args, Core::System::SearchInPath::Yes));
@@ -90,6 +96,12 @@ ErrorOr<void> run_file_operation(FileOperation operation, Vector<ByteString> con
         break;
     case FileOperation::Move:
         window->set_title("Moving Files...");
+        break;
+    case FileOperation::Trash:
+        window->set_title("Trashing Files...");
+        break;
+    case FileOperation::Restore:
+        window->set_title("Restoring Files...");
         break;
     case FileOperation::Delete:
         window->set_title("Deleting Files...");

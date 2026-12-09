@@ -87,7 +87,9 @@ static void initialize_if_needed()
     s_file_icon = Icon::default_icon("filetype-unknown"sv);
     s_symlink_icon = Icon::default_icon("filetype-symlink"sv);
     s_socket_icon = Icon::default_icon("filetype-socket"sv);
-    s_trash_directory_icon = Icon::default_icon("recycle-bin"sv);
+    s_trash_directory_icon = Icon(
+        MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/trash-can.png"sv)),
+        MUST(Gfx::Bitmap::load_from_uri("resource://icons/32x32/recycle-bin.png"sv)));
 
     initialize_filetype_image_icon_if_needed();
     initialize_executable_icon_if_needed();
@@ -255,7 +257,7 @@ Icon FileIconProvider::icon_for_path(StringView path, mode_t mode)
             return s_inaccessible_directory_icon;
         if (path.ends_with(".git"sv))
             return s_git_directory_icon;
-        if (path.ends_with("Trash"sv))
+        if (LexicalPath::basename(path) == "Trash"sv)
             return s_trash_directory_icon;
         return s_directory_icon;
     }

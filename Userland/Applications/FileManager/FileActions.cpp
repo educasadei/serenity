@@ -24,6 +24,19 @@
 
 namespace FileManager {
 
+static bool can_restore_path(ByteString const& path)
+{
+    auto parent = LexicalPath(path).parent();
+    return parent.basename() == "Trash"sv
+        && FileSystem::is_regular_file(LexicalPath::join(parent.string(), ByteString::formatted(".{}.trash", LexicalPath::basename(path))).string());
+}
+
+static bool is_in_trash(ByteString const& path)
+{
+    LexicalPath lexical_path(path);
+    return lexical_path.parts().contains_slow("Trash"sv);
+}
+
 void FileActions::update_selected_paths(Vector<ByteString> const& paths)
 {
     m_selected_paths = paths;
@@ -45,11 +58,39 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     m_rename_action->set_enabled(can_modify_directory_view);
 
     m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
+
+    m_trash_action->set_enabled(!m_selected_paths.is_empty() && all_of(m_selected_paths, [](auto const& path) {
+        return !is_in_trash(path) && FileSystem::can_delete_or_move(path);
+    }));
+    m_restore_action->set_enabled(!m_selected_paths.is_empty() && all_of(m_selected_paths, [](auto const& path) {
+        return can_restore_path(path) && FileSystem::can_delete_or_move(path);
+    }));
+}
+
+GUI::Action& FileActions::trash_or_restore_action()
+{
+    if (is_in_trash(m_directory_view->path()))
+        return *m_restore_action;
+    return *m_trash_action;
 }
 
 void FileActions::do_delete(Vector<ByteString> const& paths, bool should_confirm)
 {
     delete_paths(paths, should_confirm, m_window);
+    m_directory_view->current_view().selection().clear();
+}
+
+void FileActions::do_trash(Vector<ByteString> const& paths)
+{
+    if (auto result = run_file_operation(FileOperation::Trash, paths, {}, m_window); result.is_error())
+        dbgln("Failed to trash paths: {}", result.error());
+    m_directory_view->current_view().selection().clear();
+}
+
+void FileActions::do_restore(Vector<ByteString> const& paths)
+{
+    if (auto result = run_file_operation(FileOperation::Restore, paths, {}, m_window); result.is_error())
+        dbgln("Failed to restore paths: {}", result.error());
     m_directory_view->current_view().selection().clear();
 }
 
@@ -398,6 +439,20 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         "Delete Without Confirmation", { Mod_Shift, Key_Delete },
         [this](auto&) {
             do_delete(m_selected_paths, false);
+        },
+        m_window);
+
+    m_trash_action = GUI::Action::create(
+        "Move to Trash", { Mod_Ctrl, Key_Delete }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/trash-can.png"sv)),
+        [this](auto&) {
+            do_trash(m_selected_paths);
+        },
+        m_window);
+
+    m_restore_action = GUI::Action::create(
+        "Restore",
+        [this](auto&) {
+            do_restore(m_selected_paths);
         },
         m_window);
 

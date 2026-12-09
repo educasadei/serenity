@@ -16,6 +16,8 @@ namespace FileManager {
 enum class FileOperation {
     Copy = 0,
     Move,
+    Trash,
+    Restore,
     Delete,
 };
 

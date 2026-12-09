@@ -36,6 +36,7 @@ FileOperationProgressWidget::FileOperationProgressWidget(FileOperation operation
     auto& destination_folder_icon = *find_descendant_of_type_named<GUI::ImageWidget>("destination_folder_icon");
 
     switch (m_operation) {
+    case FileOperation::Trash:
     case FileOperation::Delete:
         destination_folder_icon.load_from_file("/res/icons/32x32/recycle-bin.png"sv);
         break;
@@ -60,6 +61,14 @@ FileOperationProgressWidget::FileOperationProgressWidget(FileOperation operation
     case FileOperation::Move:
         files_copied_label.set_text("Moving files..."_string);
         current_file_action_label.set_text("Moving: "_string);
+        break;
+    case FileOperation::Trash:
+        files_copied_label.set_text("Trashing files..."_string);
+        current_file_action_label.set_text("Trashing: "_string);
+        break;
+    case FileOperation::Restore:
+        files_copied_label.set_text("Restoring files..."_string);
+        current_file_action_label.set_text("Restoring: "_string);
         break;
     case FileOperation::Delete:
         files_copied_label.set_text("Deleting files..."_string);
@@ -187,6 +196,12 @@ void FileOperationProgressWidget::did_progress(off_t bytes_done, off_t total_byt
         break;
     case FileOperation::Move:
         files_copied_label.set_text(String::formatted("Moving file {} of {}", files_done, total_file_count).release_value_but_fixme_should_propagate_errors());
+        break;
+    case FileOperation::Trash:
+        files_copied_label.set_text(String::formatted("Trashing file {} of {}", files_done, total_file_count).release_value_but_fixme_should_propagate_errors());
+        break;
+    case FileOperation::Restore:
+        files_copied_label.set_text(String::formatted("Restoring file {} of {}", files_done, total_file_count).release_value_but_fixme_should_propagate_errors());
         break;
     case FileOperation::Delete:
         files_copied_label.set_text(String::formatted("Deleting file {} of {}", files_done, total_file_count).release_value_but_fixme_should_propagate_errors());
