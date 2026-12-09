@@ -36,6 +36,7 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     m_cut_action->set_enabled(can_modify_selected_paths);
 
     bool can_modify_current_path = !Core::System::access(m_directory_view->path(), W_OK).is_error();
+    m_mkdir_action->set_enabled(can_modify_current_path);
     m_paste_action->set_enabled(can_modify_current_path && GUI::Clipboard::the().fetch_mime_type() == "text/uri-list");
 
     m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
@@ -212,6 +213,20 @@ void FileActions::do_show_properties(ByteString const& path, bool containing_dir
     properties->show();
 }
 
+void FileActions::do_mkdir()
+{
+    String value;
+    auto icon = MUST(Gfx::Bitmap::load_from_uri("resource://icons/32x32/filetype-folder.png"sv));
+    if (GUI::InputBox::show(m_window, value, "Enter a name:"sv, "New Directory"sv, GUI::InputType::NonemptyText, {}, move(icon)) == GUI::InputBox::ExecResult::OK) {
+        auto new_dir_path = LexicalPath::canonicalized_path(ByteString::formatted("{}/{}", m_directory_view->path(), value));
+        int rc = mkdir(new_dir_path.characters(), 0777);
+        if (rc < 0) {
+            auto saved_errno = errno;
+            GUI::MessageBox::show(m_window, ByteString::formatted("mkdir(\"{}\") failed: {}", new_dir_path, strerror(saved_errno)), "Error"sv, GUI::MessageBox::Type::Error);
+        }
+    }
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -308,6 +323,13 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
                 do_paste(m_selected_paths.first());
             else
                 do_paste(m_directory_view->path());
+        },
+        m_window);
+
+    m_mkdir_action = GUI::Action::create(
+        "&New Directory...", { Mod_Ctrl | Mod_Shift, Key_N }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/mkdir.png"sv)),
+        [this](auto&) {
+            do_mkdir();
         },
         m_window);
 
