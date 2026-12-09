@@ -31,9 +31,11 @@ public:
     GUI::Action& unzip_archive_action() { return *m_unzip_archive_action; }
     GUI::Action& set_wallpaper_action() { return *m_set_wallpaper_action; }
     GUI::Action& properties_action() { return *m_properties_action; }
+    GUI::Action& paste_action() { return *m_paste_action; }
 
 private:
     void do_copy(Vector<ByteString> const&, FileOperation);
+    void do_paste(ByteString const&);
     void do_create_link(ByteString const&);
     void do_create_archive(Vector<ByteString> const&);
     void do_unzip_archive(ByteString const&);
@@ -54,5 +56,6 @@ private:
     RefPtr<GUI::Action> m_unzip_archive_action;
     RefPtr<GUI::Action> m_set_wallpaper_action;
     RefPtr<GUI::Action> m_properties_action;
+    RefPtr<GUI::Action> m_paste_action;
 };
 }

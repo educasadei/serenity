@@ -35,6 +35,9 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     bool can_modify_selected_paths = !m_selected_paths.is_empty() && all_of(m_selected_paths, FileSystem::can_delete_or_move);
     m_cut_action->set_enabled(can_modify_selected_paths);
 
+    bool can_modify_current_path = !Core::System::access(m_directory_view->path(), W_OK).is_error();
+    m_paste_action->set_enabled(can_modify_current_path && GUI::Clipboard::the().fetch_mime_type() == "text/uri-list");
+
     m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
 }
 
@@ -49,6 +52,43 @@ void FileActions::do_copy(Vector<ByteString> const& paths, FileOperation file_op
         copy_text.appendff("{}\n", url);
     }
     GUI::Clipboard::the().set_data(copy_text.string_view().bytes(), "text/uri-list");
+}
+
+void FileActions::do_paste(ByteString const& target_directory)
+{
+    auto data_and_type = GUI::Clipboard::the().fetch_data_and_type();
+    if (data_and_type.mime_type != "text/uri-list") {
+        dbgln("Cannot paste clipboard type {}", data_and_type.mime_type);
+        return;
+    }
+    auto copied_lines = ByteString::copy(data_and_type.data).split('\n');
+    if (copied_lines.is_empty()) {
+        dbgln("No files to paste");
+        return;
+    }
+
+    FileOperation file_operation = FileOperation::Copy;
+    if (copied_lines[0] == "#cut") { // cut operation encoded as a text/uri-list comment
+        file_operation = FileOperation::Move;
+        copied_lines.remove(0);
+    }
+
+    Vector<ByteString> source_paths;
+    for (auto& uri_as_string : copied_lines) {
+        if (uri_as_string.is_empty())
+            continue;
+        URL::URL url = uri_as_string;
+        if (!url.is_valid() || url.scheme() != "file") {
+            dbgln("Cannot paste URI {}", uri_as_string);
+            continue;
+        }
+        source_paths.append(URL::percent_decode(url.serialize_path()));
+    }
+
+    if (!source_paths.is_empty()) {
+        if (auto result = run_file_operation(file_operation, source_paths, target_directory, m_window); result.is_error())
+            dbgln("Failed to paste files: {}", result.error());
+    }
 }
 
 void FileActions::do_create_link(ByteString const& path)
@@ -261,6 +301,19 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
                 do_show_properties(m_selected_paths.first(), false);
         },
         m_window);
+
+    m_paste_action = GUI::CommonActions::make_paste_action(
+        [this](auto&) {
+            if (!m_selected_paths.is_empty() && FileSystem::is_directory(m_selected_paths.first()))
+                do_paste(m_selected_paths.first());
+            else
+                do_paste(m_directory_view->path());
+        },
+        m_window);
+
+    GUI::Clipboard::the().on_change = [this](ByteString const& data_type) {
+        m_paste_action->set_enabled(data_type == "text/uri-list" && FileSystem::can_delete_or_move(m_directory_view->path()));
+    };
 
     update_selected_paths({});
 }
