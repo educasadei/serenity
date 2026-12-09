@@ -35,6 +35,7 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     bool can_modify_selected_paths = !m_selected_paths.is_empty() && all_of(m_selected_paths, FileSystem::can_delete_or_move);
     m_cut_action->set_enabled(can_modify_selected_paths);
     m_delete_action->set_enabled(can_modify_selected_paths);
+    m_force_delete_action->set_enabled(can_modify_selected_paths);
 
     bool can_modify_current_path = !Core::System::access(m_directory_view->path(), W_OK).is_error();
     m_mkdir_action->set_enabled(can_modify_current_path);
@@ -379,6 +380,13 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
     m_delete_action = GUI::CommonActions::make_delete_action(
         [this](auto&) {
             do_delete(m_selected_paths, true);
+        },
+        m_window);
+
+    m_force_delete_action = GUI::Action::create(
+        "Delete Without Confirmation", { Mod_Shift, Key_Delete },
+        [this](auto&) {
+            do_delete(m_selected_paths, false);
         },
         m_window);
 
