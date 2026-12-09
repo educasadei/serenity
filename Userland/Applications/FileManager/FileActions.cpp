@@ -4,19 +4,66 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include "DirectoryView.h"
 #include "FileActions.h"
+#include "PropertiesWindow.h"
+#include <AK/AllOf.h>
+#include <AK/LexicalPath.h>
+#include <AK/StringBuilder.h>
+#include <LibCore/StandardPaths.h>
+#include <LibCore/System.h>
+#include <LibFileSystem/FileSystem.h>
+#include <LibGUI/Action.h>
+#include <LibGUI/Clipboard.h>
+#include <LibGUI/Desktop.h>
+#include <LibGUI/InputBox.h>
+#include <LibGUI/MessageBox.h>
 #include <LibGUI/Window.h>
+#include <LibURL/URL.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 namespace FileManager {
 
 void FileActions::update_selected_paths(Vector<ByteString> const& paths)
 {
     m_selected_paths = paths;
+
+    m_copy_action->set_enabled(!m_selected_paths.is_empty());
+
+    bool can_modify_selected_paths = !m_selected_paths.is_empty() && all_of(m_selected_paths, FileSystem::can_delete_or_move);
+    m_cut_action->set_enabled(can_modify_selected_paths);
+}
+
+void FileActions::do_copy(Vector<ByteString> const& paths, FileOperation file_operation)
+{
+    StringBuilder copy_text;
+    if (file_operation == FileOperation::Move) {
+        copy_text.append("#cut\n"sv); // This exploits the comment lines in the text/uri-list specification, which might be a bit hackish
+    }
+    for (auto const& path : paths) {
+        auto url = URL::create_with_file_scheme(path);
+        copy_text.appendff("{}\n", url);
+    }
+    GUI::Clipboard::the().set_data(copy_text.string_view().bytes(), "text/uri-list");
 }
 
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
 {
+    m_cut_action = GUI::CommonActions::make_cut_action(
+        [this](auto&) {
+            do_copy(m_selected_paths, FileOperation::Move);
+        },
+        m_window);
+
+    m_copy_action = GUI::CommonActions::make_copy_action(
+        [this](auto&) {
+            do_copy(m_selected_paths, FileOperation::Copy);
+        },
+        m_window);
+
+    update_selected_paths({});
 }
 }

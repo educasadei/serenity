@@ -7,9 +7,11 @@
 #pragma once
 
 #include "DirectoryView.h"
+#include "FileUtils.h"
 #include <AK/ByteString.h>
 #include <AK/RefPtr.h>
 #include <AK/Vector.h>
+#include <LibGUI/Action.h>
 
 namespace FileManager {
 
@@ -19,9 +21,17 @@ public:
 
     void update_selected_paths(Vector<ByteString> const&);
 
+    GUI::Action& cut_action() { return *m_cut_action; }
+    GUI::Action& copy_action() { return *m_copy_action; }
+
 private:
+    void do_copy(Vector<ByteString> const&, FileOperation);
+
     Vector<ByteString> m_selected_paths;
     RefPtr<DirectoryView> m_directory_view;
     RefPtr<GUI::Window> m_window;
+
+    RefPtr<GUI::Action> m_cut_action;
+    RefPtr<GUI::Action> m_copy_action;
 };
 }
