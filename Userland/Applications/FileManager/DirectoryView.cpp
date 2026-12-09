@@ -158,9 +158,6 @@ void DirectoryView::setup_model()
         m_error_label->set_text(error_message);
         set_active_widget(m_error_label);
 
-        m_mkdir_action->set_enabled(false);
-        m_touch_action->set_enabled(false);
-
         add_path_to_history(model().root_path());
 
         if (on_path_change)
@@ -180,10 +177,6 @@ void DirectoryView::setup_model()
         add_path_to_history(model().root_path());
 
         bool can_write_in_path = access(model().root_path().characters(), W_OK) == 0;
-
-        m_mkdir_action->set_enabled(can_write_in_path);
-        m_touch_action->set_enabled(can_write_in_path);
-
         if (on_path_change)
             on_path_change(model().root_path(), true, can_write_in_path);
     };
@@ -550,33 +543,9 @@ Vector<ByteString> DirectoryView::selected_file_paths() const
     return paths;
 }
 
-void DirectoryView::do_delete(bool should_confirm)
-{
-    auto paths = selected_file_paths();
-    VERIFY(!paths.is_empty());
-    delete_paths(paths, should_confirm, window());
-    current_view().selection().clear();
-}
-
-bool DirectoryView::can_modify_current_selection()
-{
-    auto selections = current_view().selection().indices();
-    // FIXME: remove once Clang formats this properly.
-    // clang-format off
-    return selections.first_matching([&](auto& index) {
-        return node(index).can_delete_or_move();
-    }).has_value();
-    // clang-format on
-}
-
 void DirectoryView::handle_selection_change()
 {
     update_statusbar();
-
-    bool can_modify = can_modify_current_selection();
-    m_delete_action->set_enabled(can_modify);
-    m_force_delete_action->set_enabled(can_modify);
-    m_rename_action->set_enabled(can_modify);
 
     if (on_selection_change)
         on_selection_change(current_view());
@@ -584,62 +553,6 @@ void DirectoryView::handle_selection_change()
 
 void DirectoryView::setup_actions()
 {
-    m_mkdir_action = GUI::Action::create("&New Directory...", { Mod_Ctrl | Mod_Shift, Key_N }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/mkdir.png"sv)), [&](GUI::Action const&) {
-        String value;
-        auto icon = MUST(Gfx::Bitmap::load_from_uri("resource://icons/32x32/filetype-folder.png"sv));
-        if (GUI::InputBox::show(window(), value, "Enter a name:"sv, "New Directory"sv, GUI::InputType::NonemptyText, {}, move(icon)) == GUI::InputBox::ExecResult::OK) {
-            auto new_dir_path = LexicalPath::canonicalized_path(ByteString::formatted("{}/{}", path(), value));
-            int rc = mkdir(new_dir_path.characters(), 0777);
-            if (rc < 0) {
-                auto saved_errno = errno;
-                GUI::MessageBox::show(window(), ByteString::formatted("mkdir(\"{}\") failed: {}", new_dir_path, strerror(saved_errno)), "Error"sv, GUI::MessageBox::Type::Error);
-            }
-        }
-    });
-
-    m_touch_action = GUI::Action::create("New &File...", { Mod_Ctrl | Mod_Shift, Key_F }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/new.png"sv)), [&](GUI::Action const&) {
-        String value;
-        auto icon = MUST(Gfx::Bitmap::load_from_uri("resource://icons/32x32/filetype-unknown.png"sv));
-        if (GUI::InputBox::show(window(), value, "Enter a name:"sv, "New File"sv, GUI::InputType::NonemptyText, {}, move(icon)) == GUI::InputBox::ExecResult::OK) {
-            auto new_file_path = LexicalPath::canonicalized_path(ByteString::formatted("{}/{}", path(), value));
-            struct stat st;
-            int rc = stat(new_file_path.characters(), &st);
-            if ((rc < 0 && errno != ENOENT)) {
-                auto saved_errno = errno;
-                GUI::MessageBox::show(window(), ByteString::formatted("stat(\"{}\") failed: {}", new_file_path, strerror(saved_errno)), "Error"sv, GUI::MessageBox::Type::Error);
-                return;
-            }
-            if (rc == 0) {
-                GUI::MessageBox::show(window(), ByteString::formatted("{}: Already exists", new_file_path), "Error"sv, GUI::MessageBox::Type::Error);
-                return;
-            }
-            int fd = creat(new_file_path.characters(), 0666);
-            if (fd < 0) {
-                auto saved_errno = errno;
-                GUI::MessageBox::show(window(), ByteString::formatted("creat(\"{}\") failed: {}", new_file_path, strerror(saved_errno)), "Error"sv, GUI::MessageBox::Type::Error);
-                return;
-            }
-            rc = close(fd);
-            VERIFY(rc >= 0);
-        }
-    });
-
-    m_open_terminal_action = GUI::Action::create("Open &Terminal Here", MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-terminal.png"sv)), [&](auto&) {
-        spawn_terminal(window(), path());
-    });
-
-    m_delete_action = GUI::CommonActions::make_delete_action([this](auto&) { do_delete(true); }, window());
-    m_rename_action = GUI::CommonActions::make_rename_action([this](auto&) {
-        if (can_modify_current_selection())
-            current_view().begin_editing(current_view().cursor_index());
-    },
-        window());
-
-    m_force_delete_action = GUI::Action::create(
-        "Delete Without Confirmation", { Mod_Shift, Key_Delete },
-        [this](auto&) { do_delete(false); },
-        window());
-
     m_view_as_icons_action = GUI::Action::create_checkable(
         "View as &Icons", { Mod_Ctrl, KeyCode::Key_1 }, MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/icon-view.png"sv)), [&](GUI::Action const&) {
             set_view_mode(DirectoryView::ViewMode::Icon);

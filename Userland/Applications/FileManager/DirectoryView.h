@@ -121,12 +121,6 @@ public:
 
     Vector<ByteString> selected_file_paths() const;
 
-    GUI::Action& mkdir_action() { return *m_mkdir_action; }
-    GUI::Action& touch_action() { return *m_touch_action; }
-    GUI::Action& open_terminal_action() { return *m_open_terminal_action; }
-    GUI::Action& delete_action() { return *m_delete_action; }
-    GUI::Action& force_delete_action() { return *m_force_delete_action; }
-    GUI::Action& rename_action() { return *m_rename_action; }
     GUI::Action& view_as_icons_action() { return *m_view_as_icons_action; }
     GUI::Action& view_as_table_action() { return *m_view_as_table_action; }
     GUI::Action& view_as_columns_action() { return *m_view_as_columns_action; }
@@ -142,7 +136,6 @@ private:
 
     void handle_selection_change();
     void handle_drop(GUI::ModelIndex const&, GUI::DropEvent const&);
-    void do_delete(bool should_confirm);
 
     // ^GUI::ModelClient
     virtual void model_did_update(unsigned) override;
@@ -157,7 +150,6 @@ private:
 
     void set_status_message(StringView);
     void update_statusbar();
-    bool can_modify_current_selection();
 
     Mode m_mode { Mode::Normal };
     ViewMode m_view_mode { Invalid };
@@ -173,13 +165,6 @@ private:
     RefPtr<GUI::TableView> m_table_view;
     RefPtr<GUI::IconView> m_icon_view;
     RefPtr<GUI::ColumnsView> m_columns_view;
-
-    RefPtr<GUI::Action> m_mkdir_action;
-    RefPtr<GUI::Action> m_touch_action;
-    RefPtr<GUI::Action> m_open_terminal_action;
-    RefPtr<GUI::Action> m_delete_action;
-    RefPtr<GUI::Action> m_force_delete_action;
-    RefPtr<GUI::Action> m_rename_action;
 
     RefPtr<GUI::Action> m_view_as_table_action;
     RefPtr<GUI::Action> m_view_as_icons_action;
