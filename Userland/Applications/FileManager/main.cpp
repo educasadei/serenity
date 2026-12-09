@@ -62,7 +62,6 @@ using namespace FileManager;
 static ErrorOr<int> run_in_desktop_mode();
 static ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString const& entry_focused_on_init);
 static void do_paste(ByteString const& target_directory, GUI::Window* window);
-static void do_create_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window);
 static void do_set_wallpaper(ByteString const& file_path, GUI::Window* window);
 static void do_unzip_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window);
 static void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window);
@@ -195,58 +194,6 @@ void do_paste(ByteString const& target_directory, GUI::Window* window)
     }
 }
 
-void do_create_archive(Vector<ByteString> const& selected_file_paths, GUI::Window* window)
-{
-    String archive_name;
-    if (GUI::InputBox::show(window, archive_name, "Enter name:"sv, "Create Archive"sv) != GUI::InputBox::ExecResult::OK)
-        return;
-
-    auto output_directory_path = LexicalPath(selected_file_paths.first());
-
-    StringBuilder path_builder;
-    path_builder.append(output_directory_path.dirname());
-    path_builder.append('/');
-    if (archive_name.is_empty()) {
-        path_builder.append(output_directory_path.parent().basename());
-        path_builder.append(".zip"sv);
-    } else {
-        path_builder.append(archive_name);
-        if (!AK::StringUtils::ends_with(archive_name, ".zip"sv, CaseSensitivity::CaseSensitive))
-            path_builder.append(".zip"sv);
-    }
-    auto output_path = path_builder.to_byte_string();
-
-    pid_t zip_pid = fork();
-    if (zip_pid < 0) {
-        perror("fork");
-        VERIFY_NOT_REACHED();
-    }
-
-    if (!zip_pid) {
-        Vector<ByteString> relative_paths;
-        Vector<char const*> arg_list;
-        arg_list.append("/bin/zip");
-        arg_list.append("-r");
-        arg_list.append("-f");
-        arg_list.append(output_path.characters());
-        for (auto const& path : selected_file_paths) {
-            relative_paths.append(LexicalPath::relative_path(path, output_directory_path.dirname()));
-            arg_list.append(relative_paths.last().characters());
-        }
-        arg_list.append(nullptr);
-        int rc = execvp("/bin/zip", const_cast<char* const*>(arg_list.data()));
-        if (rc < 0) {
-            perror("execvp");
-            _exit(1);
-        }
-    } else {
-        int status;
-        int rc = waitpid(zip_pid, &status, 0);
-        if (rc < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
-            GUI::MessageBox::show(window, "Could not create archive"sv, "Archive Error"sv, GUI::MessageBox::Type::Error);
-    }
-}
-
 void do_set_wallpaper(ByteString const& file_path, GUI::Window* window)
 {
     auto show_error = [&] {
@@ -370,19 +317,6 @@ ErrorOr<int> run_in_desktop_mode()
 
     auto file_actions = FileActions(directory_view, window);
 
-    auto create_archive_action
-        = GUI::Action::create(
-            "Create &Archive",
-            TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/filetype-archive.png"sv)),
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty())
-                    return;
-
-                do_create_archive(paths, directory_view->window());
-            },
-            window);
-
     auto unzip_archive_action
         = GUI::Action::create(
             "E&xtract Here",
@@ -480,7 +414,7 @@ ErrorOr<int> run_in_desktop_mode()
                 file_context_menu->add_action(paste_action);
                 file_context_menu->add_action(directory_view->delete_action());
                 file_context_menu->add_action(directory_view->rename_action());
-                file_context_menu->add_action(create_archive_action);
+                file_context_menu->add_action(file_actions.create_archive_action());
                 file_context_menu->add_separator();
 
                 if (Gfx::Bitmap::is_path_a_supported_image_format(node.name)) {
@@ -722,19 +656,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                     if (FileSystem::is_directory(path))
                         Desktop::Launcher::open(URL::create_with_file_scheme(path));
                 }
-            },
-            window);
-
-    auto create_archive_action
-        = GUI::Action::create(
-            "Create &Archive",
-            TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/filetype-archive.png"sv)),
-            [&](GUI::Action const&) {
-                auto paths = directory_view->selected_file_paths();
-                if (paths.is_empty())
-                    return;
-
-                do_create_archive(paths, directory_view->window());
             },
             window);
 
@@ -1042,7 +963,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 directory_context_menu->add_action(directory_view->delete_action());
                 directory_context_menu->add_action(directory_view->rename_action());
                 directory_context_menu->add_action(file_actions.shortcut_action());
-                directory_context_menu->add_action(create_archive_action);
+                directory_context_menu->add_action(file_actions.create_archive_action());
                 directory_context_menu->add_separator();
                 directory_context_menu->add_action(properties_action);
 
@@ -1061,7 +982,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 file_context_menu->add_action(directory_view->delete_action());
                 file_context_menu->add_action(directory_view->rename_action());
                 file_context_menu->add_action(file_actions.shortcut_action());
-                file_context_menu->add_action(create_archive_action);
+                file_context_menu->add_action(file_actions.create_archive_action());
                 file_context_menu->add_separator();
 
                 if (Gfx::Bitmap::is_path_a_supported_image_format(node.name)) {

@@ -60,6 +60,58 @@ void FileActions::do_create_link(ByteString const& path)
     }
 }
 
+void FileActions::do_create_archive(Vector<ByteString> const& paths)
+{
+    String archive_name;
+    if (GUI::InputBox::show(m_window, archive_name, "Enter name:"sv, "Create Archive"sv) != GUI::InputBox::ExecResult::OK)
+        return;
+
+    auto output_directory_path = LexicalPath(paths.first());
+
+    StringBuilder path_builder;
+    path_builder.append(output_directory_path.dirname());
+    path_builder.append('/');
+    if (archive_name.is_empty()) {
+        path_builder.append(output_directory_path.parent().basename());
+        path_builder.append(".zip"sv);
+    } else {
+        path_builder.append(archive_name);
+        if (!AK::StringUtils::ends_with(archive_name, ".zip"sv, CaseSensitivity::CaseSensitive))
+            path_builder.append(".zip"sv);
+    }
+    auto output_path = path_builder.to_byte_string();
+
+    pid_t zip_pid = fork();
+    if (zip_pid < 0) {
+        perror("fork");
+        VERIFY_NOT_REACHED();
+    }
+
+    if (!zip_pid) {
+        Vector<ByteString> relative_paths;
+        Vector<char const*> arg_list;
+        arg_list.append("/bin/zip");
+        arg_list.append("-r");
+        arg_list.append("-f");
+        arg_list.append(output_path.characters());
+        for (auto const& path : paths) {
+            relative_paths.append(LexicalPath::relative_path(path, output_directory_path.dirname()));
+            arg_list.append(relative_paths.last().characters());
+        }
+        arg_list.append(nullptr);
+        int rc = execvp("/bin/zip", const_cast<char* const*>(arg_list.data()));
+        if (rc < 0) {
+            perror("execvp");
+            _exit(1);
+        }
+    } else {
+        int status;
+        int rc = waitpid(zip_pid, &status, 0);
+        if (rc < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+            GUI::MessageBox::show(m_window, "Could not create archive"sv, "Archive Error"sv, GUI::MessageBox::Type::Error);
+    }
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -114,6 +166,14 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         [this](auto&) {
             if (!m_selected_paths.is_empty())
                 do_create_link(m_selected_paths.first());
+        },
+        m_window);
+
+    m_create_archive_action = GUI::Action::create(
+        "Create &Archive", MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/filetype-archive.png"sv)),
+        [this](auto&) {
+            if (!m_selected_paths.is_empty())
+                do_create_archive(m_selected_paths);
         },
         m_window);
 
