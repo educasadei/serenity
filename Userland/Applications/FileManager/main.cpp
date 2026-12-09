@@ -246,7 +246,7 @@ ErrorOr<int> run_in_desktop_mode()
                 desktop_context_menu->add_action(file_actions.copy_action());
                 desktop_context_menu->add_action(file_actions.paste_action());
                 desktop_context_menu->add_action(file_actions.delete_action());
-                desktop_context_menu->add_action(directory_view->rename_action());
+                desktop_context_menu->add_action(file_actions.rename_action());
                 desktop_context_menu->add_separator();
                 desktop_context_menu->add_action(file_actions.properties_action());
 
@@ -262,7 +262,7 @@ ErrorOr<int> run_in_desktop_mode()
                 file_context_menu->add_action(file_actions.copy_action());
                 file_context_menu->add_action(file_actions.paste_action());
                 file_context_menu->add_action(file_actions.delete_action());
-                file_context_menu->add_action(directory_view->rename_action());
+                file_context_menu->add_action(file_actions.rename_action());
                 file_context_menu->add_action(file_actions.create_archive_action());
                 file_context_menu->add_separator();
 
@@ -535,7 +535,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     file_menu->add_action(file_actions.mkdir_action());
     file_menu->add_action(file_actions.touch_action());
     file_menu->add_action(file_actions.delete_action());
-    file_menu->add_action(directory_view->rename_action());
+    file_menu->add_action(file_actions.rename_action());
     file_menu->add_separator();
     file_menu->add_action(file_actions.properties_action());
     file_menu->add_separator();
@@ -620,7 +620,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     main_toolbar.add_separator();
 
     main_toolbar.add_action(file_actions.delete_action());
-    main_toolbar.add_action(directory_view->rename_action());
+    main_toolbar.add_action(file_actions.rename_action());
 
     main_toolbar.add_separator();
     main_toolbar.add_action(file_actions.cut_action());
@@ -715,7 +715,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 directory_context_menu->add_action(file_actions.copy_path_action());
                 directory_context_menu->add_action(file_actions.paste_action());
                 directory_context_menu->add_action(file_actions.delete_action());
-                directory_context_menu->add_action(directory_view->rename_action());
+                directory_context_menu->add_action(file_actions.rename_action());
                 directory_context_menu->add_action(file_actions.shortcut_action());
                 directory_context_menu->add_action(file_actions.create_archive_action());
                 directory_context_menu->add_separator();
@@ -734,7 +734,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 file_context_menu->add_action(file_actions.copy_path_action());
                 file_context_menu->add_action(file_actions.paste_action());
                 file_context_menu->add_action(file_actions.delete_action());
-                file_context_menu->add_action(directory_view->rename_action());
+                file_context_menu->add_action(file_actions.rename_action());
                 file_context_menu->add_action(file_actions.shortcut_action());
                 file_context_menu->add_action(file_actions.create_archive_action());
                 file_context_menu->add_separator();

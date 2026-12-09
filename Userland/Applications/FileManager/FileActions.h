@@ -35,6 +35,7 @@ public:
     GUI::Action& mkdir_action() { return *m_mkdir_action; }
     GUI::Action& touch_action() { return *m_touch_action; }
     GUI::Action& delete_action() { return *m_delete_action; }
+    GUI::Action& rename_action() { return *m_rename_action; }
 
 private:
     void do_delete(Vector<ByteString> const&, bool should_confirm);
@@ -67,5 +68,6 @@ private:
     RefPtr<GUI::Action> m_touch_action;
     RefPtr<GUI::Action> m_delete_action;
     RefPtr<GUI::Action> m_force_delete_action;
+    RefPtr<GUI::Action> m_rename_action;
 };
 }

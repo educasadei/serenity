@@ -42,6 +42,9 @@ void FileActions::update_selected_paths(Vector<ByteString> const& paths)
     m_touch_action->set_enabled(can_modify_current_path);
     m_paste_action->set_enabled(can_modify_current_path && GUI::Clipboard::the().fetch_mime_type() == "text/uri-list");
 
+    bool can_modify_directory_view = can_modify_selected_paths && m_directory_view->has_focus_within();
+    m_rename_action->set_enabled(can_modify_directory_view);
+
     m_copy_path_action->set_text(m_selected_paths.size() > 1 ? "Copy Paths" : "Copy Path");
 }
 
@@ -380,6 +383,15 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
     m_delete_action = GUI::CommonActions::make_delete_action(
         [this](auto&) {
             do_delete(m_selected_paths, true);
+        },
+        m_window);
+
+    m_rename_action = GUI::CommonActions::make_rename_action(
+        [this](auto&) {
+            auto& view = m_directory_view->current_view();
+            auto index = view.cursor_index();
+            if (index.is_valid() && view.selection().contains(index) && m_directory_view->node(index).can_delete_or_move())
+                view.begin_editing(index);
         },
         m_window);
 
