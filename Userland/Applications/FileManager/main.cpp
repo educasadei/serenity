@@ -62,7 +62,6 @@ using namespace FileManager;
 static ErrorOr<int> run_in_desktop_mode();
 static ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString const& entry_focused_on_init);
 static void do_paste(ByteString const& target_directory, GUI::Window* window);
-static void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window);
 static bool add_launch_handler_actions_to_menu(RefPtr<GUI::Menu>& menu, DirectoryView const& directory_view, ByteString const& full_path, RefPtr<GUI::Action>& default_action);
 
 ErrorOr<int> serenity_main(Main::Arguments arguments)
@@ -192,28 +191,6 @@ void do_paste(ByteString const& target_directory, GUI::Window* window)
     }
 }
 
-void show_properties(ByteString const& container_dir_path, ByteString const& path, Vector<ByteString> const& selected, GUI::Window* window)
-{
-    ErrorOr<RefPtr<PropertiesWindow>> properties_or_error = nullptr;
-    if (selected.is_empty()) {
-        properties_or_error = window->try_add<PropertiesWindow>(path, true);
-    } else {
-        properties_or_error = window->try_add<PropertiesWindow>(selected.first(), access(container_dir_path.characters(), W_OK) != 0);
-    }
-
-    if (properties_or_error.is_error()) {
-        GUI::MessageBox::show(window, "Could not show properties"sv, "Properties Error"sv, GUI::MessageBox::Type::Error);
-        return;
-    }
-
-    auto properties = properties_or_error.release_value();
-    properties->on_close = [properties = properties.ptr()] {
-        properties->remove_from_parent();
-    };
-    properties->center_on_screen();
-    properties->show();
-}
-
 bool add_launch_handler_actions_to_menu(RefPtr<GUI::Menu>& menu, DirectoryView const& directory_view, ByteString const& full_path, RefPtr<GUI::Action>& default_action)
 {
     auto current_file_launch_handlers = directory_view.get_launch_handlers(full_path);
@@ -272,15 +249,6 @@ ErrorOr<int> run_in_desktop_mode()
 
     auto file_actions = FileActions(directory_view, window);
 
-    auto properties_action = GUI::CommonActions::make_properties_action(
-        [&](auto&) {
-            ByteString path = directory_view->path();
-            Vector<ByteString> selected = directory_view->selected_file_paths();
-
-            show_properties(path, path, selected, directory_view->window());
-        },
-        window);
-
     auto paste_action = GUI::CommonActions::make_paste_action(
         [&](GUI::Action const&) {
             do_paste(directory_view->path(), directory_view->window());
@@ -329,7 +297,7 @@ ErrorOr<int> run_in_desktop_mode()
                 desktop_context_menu->add_action(directory_view->delete_action());
                 desktop_context_menu->add_action(directory_view->rename_action());
                 desktop_context_menu->add_separator();
-                desktop_context_menu->add_action(properties_action);
+                desktop_context_menu->add_action(file_actions.properties_action());
 
                 desktop_context_menu->popup(event.screen_position(), file_manager_action);
             } else {
@@ -357,7 +325,7 @@ ErrorOr<int> run_in_desktop_mode()
                     file_context_menu->add_separator();
                 }
 
-                file_context_menu->add_action(properties_action);
+                file_context_menu->add_action(file_actions.properties_action());
                 file_context_menu->popup(event.screen_position(), file_context_menu_action_default_action);
             }
         } else {
@@ -589,25 +557,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             },
             window);
 
-    auto properties_action = GUI::CommonActions::make_properties_action(
-        [&](auto& action) {
-            ByteString container_dir_path;
-            ByteString path;
-            Vector<ByteString> selected;
-            if (action.activator() == directory_context_menu || directory_view->active_widget()->is_focused()) {
-                path = directory_view->path();
-                container_dir_path = path;
-                selected = directory_view->selected_file_paths();
-            } else {
-                path = directories_model->full_path(tree_view.selection().first());
-                container_dir_path = LexicalPath::basename(path);
-                selected = tree_view_selected_file_paths();
-            }
-
-            show_properties(container_dir_path, path, selected, directory_view->window());
-        },
-        window);
-
     auto paste_action = GUI::CommonActions::make_paste_action(
         [&](GUI::Action const& action) {
             ByteString target_directory;
@@ -680,7 +629,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     file_menu->add_action(focus_dependent_delete_action);
     file_menu->add_action(directory_view->rename_action());
     file_menu->add_separator();
-    file_menu->add_action(properties_action);
+    file_menu->add_action(file_actions.properties_action());
     file_menu->add_separator();
     file_menu->add_action(GUI::CommonActions::make_quit_action([](auto&) {
         GUI::Application::the()->quit();
@@ -870,7 +819,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                 directory_context_menu->add_action(file_actions.shortcut_action());
                 directory_context_menu->add_action(file_actions.create_archive_action());
                 directory_context_menu->add_separator();
-                directory_context_menu->add_action(properties_action);
+                directory_context_menu->add_action(file_actions.properties_action());
 
                 directory_context_menu->popup(event.screen_position(), directory_open_action);
             } else {
@@ -900,7 +849,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
                     file_context_menu->add_separator();
                 }
 
-                file_context_menu->add_action(properties_action);
+                file_context_menu->add_action(file_actions.properties_action());
                 file_context_menu->popup(event.screen_position(), file_context_menu_action_default_action);
             }
         } else {
@@ -913,7 +862,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             directory_view_context_menu->add_separator();
             directory_view_context_menu->add_action(show_dotfiles_action);
             directory_view_context_menu->add_separator();
-            directory_view_context_menu->add_action(properties_action);
+            directory_view_context_menu->add_action(file_actions.properties_action());
 
             directory_view_context_menu->popup(event.screen_position());
         }
@@ -967,7 +916,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             tree_view_directory_context_menu->add_action(paste_action);
             tree_view_directory_context_menu->add_action(tree_view_delete_action);
             tree_view_directory_context_menu->add_separator();
-            tree_view_directory_context_menu->add_action(properties_action);
+            tree_view_directory_context_menu->add_action(file_actions.properties_action());
 
             tree_view_directory_context_menu->popup(event.screen_position());
         }

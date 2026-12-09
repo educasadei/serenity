@@ -30,6 +30,7 @@ public:
     GUI::Action& create_archive_action() { return *m_create_archive_action; }
     GUI::Action& unzip_archive_action() { return *m_unzip_archive_action; }
     GUI::Action& set_wallpaper_action() { return *m_set_wallpaper_action; }
+    GUI::Action& properties_action() { return *m_properties_action; }
 
 private:
     void do_copy(Vector<ByteString> const&, FileOperation);
@@ -37,6 +38,7 @@ private:
     void do_create_archive(Vector<ByteString> const&);
     void do_unzip_archive(ByteString const&);
     void do_set_wallpaper(ByteString const&);
+    void do_show_properties(ByteString const&, bool);
 
     Vector<ByteString> m_selected_paths;
     RefPtr<DirectoryView> m_directory_view;
@@ -51,5 +53,6 @@ private:
     RefPtr<GUI::Action> m_create_archive_action;
     RefPtr<GUI::Action> m_unzip_archive_action;
     RefPtr<GUI::Action> m_set_wallpaper_action;
+    RefPtr<GUI::Action> m_properties_action;
 };
 }

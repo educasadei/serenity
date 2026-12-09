@@ -154,6 +154,24 @@ void FileActions::do_set_wallpaper(ByteString const& file_path)
         show_error();
 }
 
+void FileActions::do_show_properties(ByteString const& path, bool containing_directory)
+{
+    bool disable_rename = containing_directory || !FileSystem::can_delete_or_move(path);
+    auto properties_or_error = m_window->try_add<PropertiesWindow>(path, disable_rename);
+
+    if (properties_or_error.is_error()) {
+        GUI::MessageBox::show(m_window, "Could not show properties"sv, "Properties Error"sv, GUI::MessageBox::Type::Error);
+        return;
+    }
+
+    auto properties = properties_or_error.release_value();
+    properties->on_close = [properties = properties.ptr()] {
+        properties->remove_from_parent();
+    };
+    properties->center_on_screen();
+    properties->show();
+}
+
 FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Window> window)
     : m_directory_view(directory_view)
     , m_window(window)
@@ -232,6 +250,15 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         [this](auto&) {
             if (!m_selected_paths.is_empty())
                 do_set_wallpaper(m_selected_paths.first());
+        },
+        m_window);
+
+    m_properties_action = GUI::CommonActions::make_properties_action(
+        [this](auto&) {
+            if (m_selected_paths.is_empty())
+                do_show_properties(m_directory_view->path(), true);
+            else
+                do_show_properties(m_selected_paths.first(), false);
         },
         m_window);
 
