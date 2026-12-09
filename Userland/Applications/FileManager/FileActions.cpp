@@ -55,6 +55,12 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
     : m_directory_view(directory_view)
     , m_window(window)
 {
+    m_select_all_action = GUI::CommonActions::make_select_all_action(
+        [this](auto&) {
+            m_directory_view->current_view().select_all();
+        },
+        m_window);
+
     m_cut_action = GUI::CommonActions::make_cut_action(
         [this](auto&) {
             do_copy(m_selected_paths, FileOperation::Move);

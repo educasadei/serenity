@@ -21,6 +21,7 @@ public:
 
     void update_selected_paths(Vector<ByteString> const&);
 
+    GUI::Action& select_all_action() { return *m_select_all_action; }
     GUI::Action& cut_action() { return *m_cut_action; }
     GUI::Action& copy_action() { return *m_copy_action; }
     GUI::Action& copy_path_action() { return *m_copy_path_action; }
@@ -32,6 +33,7 @@ private:
     RefPtr<DirectoryView> m_directory_view;
     RefPtr<GUI::Window> m_window;
 
+    RefPtr<GUI::Action> m_select_all_action;
     RefPtr<GUI::Action> m_cut_action;
     RefPtr<GUI::Action> m_copy_action;
     RefPtr<GUI::Action> m_copy_path_action;

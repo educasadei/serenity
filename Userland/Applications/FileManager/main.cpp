@@ -731,10 +731,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
 
     auto file_actions = FileActions(directory_view, window);
 
-    auto select_all_action = GUI::CommonActions::make_select_all_action([&](auto&) {
-        directory_view->current_view().select_all();
-    });
-
     auto open_in_new_window_action
         = GUI::Action::create(
             "Open in New &Window",
@@ -928,7 +924,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     edit_menu->add_action(file_actions.copy_action());
     edit_menu->add_action(paste_action);
     edit_menu->add_separator();
-    edit_menu->add_action(select_all_action);
+    edit_menu->add_action(file_actions.select_all_action());
 
     auto show_dotfiles_in_view = [&](bool show_dotfiles) {
         directory_view->set_should_show_dotfiles(show_dotfiles);
