@@ -25,6 +25,7 @@ public:
     GUI::Action& cut_action() { return *m_cut_action; }
     GUI::Action& copy_action() { return *m_copy_action; }
     GUI::Action& copy_path_action() { return *m_copy_path_action; }
+    GUI::Action& open_terminal_action() { return *m_open_terminal_action; }
 
 private:
     void do_copy(Vector<ByteString> const&, FileOperation);
@@ -37,5 +38,6 @@ private:
     RefPtr<GUI::Action> m_cut_action;
     RefPtr<GUI::Action> m_copy_action;
     RefPtr<GUI::Action> m_copy_path_action;
+    RefPtr<GUI::Action> m_open_terminal_action;
 };
 }

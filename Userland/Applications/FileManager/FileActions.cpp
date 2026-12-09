@@ -85,6 +85,21 @@ FileActions::FileActions(RefPtr<DirectoryView> directory_view, RefPtr<GUI::Windo
         },
         m_window);
 
+    m_open_terminal_action = GUI::Action::create(
+        "Open in &Terminal", MUST(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-terminal.png"sv)),
+        [this](auto&) {
+            if (m_selected_paths.is_empty()) {
+                spawn_terminal(m_window, m_directory_view->path());
+                return;
+            }
+
+            for (auto const& path : m_selected_paths) {
+                if (FileSystem::is_directory(path))
+                    spawn_terminal(m_window, path);
+            }
+        },
+        m_window);
+
     update_selected_paths({});
 }
 }

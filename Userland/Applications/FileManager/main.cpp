@@ -452,20 +452,6 @@ ErrorOr<int> run_in_desktop_mode()
         }
     });
 
-    auto open_terminal_action = GUI::Action::create("Open in &Terminal", {}, TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-terminal.png"sv)), [&](auto&) {
-        auto paths = directory_view->selected_file_paths();
-        if (paths.is_empty()) {
-            spawn_terminal(window, directory_view->path());
-            return;
-        }
-
-        for (auto& path : paths) {
-            if (FileSystem::is_directory(path)) {
-                spawn_terminal(window, path);
-            }
-        }
-    });
-
     auto display_properties_action = GUI::Action::create("&Display Settings", {}, TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-display-settings.png"sv)), [&](GUI::Action const&) {
         Desktop::Launcher::open(URL::create_with_file_scheme("/bin/DisplaySettings"));
     });
@@ -482,7 +468,7 @@ ErrorOr<int> run_in_desktop_mode()
                 desktop_context_menu = GUI::Menu::construct("Directory View Directory"_string);
 
                 desktop_context_menu->add_action(file_manager_action);
-                desktop_context_menu->add_action(open_terminal_action);
+                desktop_context_menu->add_action(file_actions.open_terminal_action());
                 desktop_context_menu->add_separator();
                 desktop_context_menu->add_action(file_actions.cut_action());
                 desktop_context_menu->add_action(file_actions.copy_action());
@@ -529,7 +515,7 @@ ErrorOr<int> run_in_desktop_mode()
             desktop_view_context_menu->add_action(paste_action);
             desktop_view_context_menu->add_separator();
             desktop_view_context_menu->add_action(file_manager_action);
-            desktop_view_context_menu->add_action(open_terminal_action);
+            desktop_view_context_menu->add_action(file_actions.open_terminal_action());
             desktop_view_context_menu->add_separator();
             desktop_view_context_menu->add_action(display_properties_action);
 
@@ -750,26 +736,6 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             },
             window);
 
-    auto open_in_new_terminal_action
-        = GUI::Action::create(
-            "Open in &Terminal",
-            {},
-            TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-terminal.png"sv)),
-            [&](GUI::Action const& action) {
-                Vector<ByteString> paths;
-                if (action.activator() == tree_view_directory_context_menu)
-                    paths = tree_view_selected_file_paths();
-                else
-                    paths = directory_view->selected_file_paths();
-
-                for (auto& path : paths) {
-                    if (FileSystem::is_directory(path)) {
-                        spawn_terminal(window, path);
-                    }
-                }
-            },
-            window);
-
     auto shortcut_action
         = GUI::Action::create(
             "Create Desktop &Shortcut",
@@ -976,7 +942,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     go_menu->add_action(go_home_action);
     go_menu->add_action(go_to_location_action);
     go_menu->add_separator();
-    go_menu->add_action(directory_view->open_terminal_action());
+    go_menu->add_action(file_actions.open_terminal_action());
 
     auto help_menu = window->add_menu("&Help"_string);
     help_menu->add_action(GUI::CommonActions::make_command_palette_action(window));
@@ -988,7 +954,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
     main_toolbar.add_action(go_home_action);
 
     main_toolbar.add_separator();
-    main_toolbar.add_action(directory_view->open_terminal_action());
+    main_toolbar.add_action(file_actions.open_terminal_action());
 
     main_toolbar.add_separator();
     main_toolbar.add_action(directory_view->mkdir_action());
@@ -1092,7 +1058,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
 
                 directory_context_menu->add_action(directory_open_action);
                 directory_context_menu->add_action(open_in_new_window_action);
-                directory_context_menu->add_action(open_in_new_terminal_action);
+                directory_context_menu->add_action(file_actions.open_terminal_action());
                 directory_context_menu->add_separator();
                 directory_context_menu->add_action(file_actions.cut_action());
                 directory_context_menu->add_action(file_actions.copy_action());
@@ -1142,7 +1108,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             directory_view_context_menu->add_action(directory_view->mkdir_action());
             directory_view_context_menu->add_action(directory_view->touch_action());
             directory_view_context_menu->add_action(paste_action);
-            directory_view_context_menu->add_action(directory_view->open_terminal_action());
+            directory_view_context_menu->add_action(file_actions.open_terminal_action());
             directory_view_context_menu->add_separator();
             directory_view_context_menu->add_action(show_dotfiles_action);
             directory_view_context_menu->add_separator();
@@ -1190,7 +1156,7 @@ ErrorOr<int> run_in_windowed_mode(ByteString const& initial_location, ByteString
             tree_view_directory_context_menu = GUI::Menu::construct("Tree View Directory"_string);
 
             tree_view_directory_context_menu->add_action(open_in_new_window_action);
-            tree_view_directory_context_menu->add_action(open_in_new_terminal_action);
+            tree_view_directory_context_menu->add_action(file_actions.open_terminal_action());
             tree_view_directory_context_menu->add_separator();
             tree_view_directory_context_menu->add_action(directory_view->mkdir_action());
             tree_view_directory_context_menu->add_action(directory_view->touch_action());
