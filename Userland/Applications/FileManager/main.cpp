@@ -9,6 +9,7 @@
 
 #include "DesktopWidget.h"
 #include "DirectoryView.h"
+#include "FileActions.h"
 #include "FileUtils.h"
 #include "PropertiesWindow.h"
 #include <AK/LexicalPath.h>
@@ -394,6 +395,8 @@ ErrorOr<int> run_in_desktop_mode()
     auto directory_view = TRY(desktop_widget->try_add<DirectoryView>(DirectoryView::Mode::Desktop));
     directory_view->set_name("directory_view");
 
+    auto file_actions = FileActions(directory_view, window);
+
     auto cut_action = GUI::CommonActions::make_cut_action(
         [&](auto&) {
             auto paths = directory_view->selected_file_paths();
@@ -452,11 +455,6 @@ ErrorOr<int> run_in_desktop_mode()
             },
             window);
 
-    directory_view->on_selection_change = [&](GUI::AbstractView const& view) {
-        cut_action->set_enabled(!view.selection().is_empty());
-        copy_action->set_enabled(!view.selection().is_empty());
-    };
-
     auto properties_action = GUI::CommonActions::make_properties_action(
         [&](auto&) {
             ByteString path = directory_view->path();
@@ -472,10 +470,6 @@ ErrorOr<int> run_in_desktop_mode()
         },
         window);
     paste_action->set_enabled(GUI::Clipboard::the().fetch_mime_type() == "text/uri-list" && access(directory_view->path().characters(), W_OK) == 0);
-
-    GUI::Clipboard::the().on_change = [&](ByteString const& data_type) {
-        paste_action->set_enabled(data_type == "text/uri-list" && access(directory_view->path().characters(), W_OK) == 0);
-    };
 
     auto file_manager_action = GUI::Action::create("Open in File &Manager", {}, TRY(Gfx::Bitmap::load_from_uri("resource://icons/16x16/app-file-manager.png"sv)), [&](auto&) {
         auto paths = directory_view->selected_file_paths();
@@ -520,15 +514,15 @@ ErrorOr<int> run_in_desktop_mode()
                 desktop_context_menu = GUI::Menu::construct("Directory View Directory"_string);
 
                 desktop_context_menu->add_action(file_manager_action);
-                desktop_context_menu->add_action(open_terminal_action);
+                desktop_context_menu->add_action(file_actions.open_terminal_action());
                 desktop_context_menu->add_separator();
-                desktop_context_menu->add_action(cut_action);
-                desktop_context_menu->add_action(copy_action);
-                desktop_context_menu->add_action(paste_action);
-                desktop_context_menu->add_action(directory_view->delete_action());
-                desktop_context_menu->add_action(directory_view->rename_action());
+                desktop_context_menu->add_action(file_actions.cut_action());
+                desktop_context_menu->add_action(file_actions.copy_action());
+                desktop_context_menu->add_action(file_actions.paste_action());
+                desktop_context_menu->add_action(file_actions.delete_action());
+                desktop_context_menu->add_action(file_actions.rename_action());
                 desktop_context_menu->add_separator();
-                desktop_context_menu->add_action(properties_action);
+                desktop_context_menu->add_action(file_actions.properties_action());
 
                 desktop_context_menu->popup(event.screen_position(), file_manager_action);
             } else {
@@ -538,42 +532,47 @@ ErrorOr<int> run_in_desktop_mode()
                 if (added_open_menu_items)
                     file_context_menu->add_separator();
 
-                file_context_menu->add_action(cut_action);
-                file_context_menu->add_action(copy_action);
-                file_context_menu->add_action(paste_action);
-                file_context_menu->add_action(directory_view->delete_action());
-                file_context_menu->add_action(directory_view->rename_action());
-                file_context_menu->add_action(create_archive_action);
+                file_context_menu->add_action(file_actions.cut_action());
+                file_context_menu->add_action(file_actions.copy_action());
+                file_context_menu->add_action(file_actions.paste_action());
+                file_context_menu->add_action(file_actions.delete_action());
+                file_context_menu->add_action(file_actions.rename_action());
+                file_context_menu->add_action(file_actions.create_archive_action());
                 file_context_menu->add_separator();
 
                 if (Gfx::Bitmap::is_path_a_supported_image_format(node.name)) {
-                    file_context_menu->add_action(set_wallpaper_action);
+                    file_context_menu->add_action(file_actions.set_wallpaper_action());
                     file_context_menu->add_separator();
                 }
 
                 if (node.full_path().ends_with(".zip"sv, AK::CaseSensitivity::CaseInsensitive)) {
-                    file_context_menu->add_action(unzip_archive_action);
+                    file_context_menu->add_action(file_actions.unzip_archive_action());
                     file_context_menu->add_separator();
                 }
 
-                file_context_menu->add_action(properties_action);
+                file_context_menu->add_action(file_actions.properties_action());
                 file_context_menu->popup(event.screen_position(), file_context_menu_action_default_action);
             }
         } else {
             desktop_view_context_menu = GUI::Menu::construct("Directory View"_string);
 
-            desktop_view_context_menu->add_action(directory_view->mkdir_action());
-            desktop_view_context_menu->add_action(directory_view->touch_action());
-            desktop_view_context_menu->add_action(paste_action);
+            desktop_view_context_menu->add_action(file_actions.mkdir_action());
+            desktop_view_context_menu->add_action(file_actions.touch_action());
+            desktop_view_context_menu->add_action(file_actions.paste_action());
             desktop_view_context_menu->add_separator();
             desktop_view_context_menu->add_action(file_manager_action);
-            desktop_view_context_menu->add_action(open_terminal_action);
+            desktop_view_context_menu->add_action(file_actions.open_terminal_action());
             desktop_view_context_menu->add_separator();
             desktop_view_context_menu->add_action(display_properties_action);
 
             desktop_view_context_menu->popup(event.screen_position());
         }
     };
+
+    directory_view->on_selection_change = [&](auto&) {
+        file_actions.update_selected_paths(directory_view->selected_file_paths());
+    };
+
     struct BackgroundWallpaperListener : Config::Listener {
         virtual void config_string_did_change(StringView domain, StringView group, StringView key, StringView value) override
         {
